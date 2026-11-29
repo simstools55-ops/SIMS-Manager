@@ -1,1 +1,1 @@
-fix(sbm): default to monitoring and restrict urgent follow-up in v5.0.2
+fix(sbm): preserve Home charts during refresh in v5.0.3

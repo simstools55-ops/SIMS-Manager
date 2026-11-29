@@ -1,3 +1,6 @@
+## v5.0.3
+Home charts: verify new image before deleting old; independent PNG rendering; retry placement; defer both charts until daily cleanup ends. GAS live verification pending.
+
 # SIMS Manager v5.0.2 — 追加診断原則通過
 
 通常改善は原則登録・モニター。具体的な重大被害と未解決の明示がある警告のみ追加診断。公開不可・利用者判断の既存ゲート、進行中案件、警告保存、測定・再診は維持。自由文の判定には限界がある。GAS実機未確認。

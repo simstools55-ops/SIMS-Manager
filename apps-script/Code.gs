@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 5.0.2
+ * Current version: 5.0.3
  * Release summary: Default-pass normal improvement follow-up; urgent exceptions only.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.2.md.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.3.md.
  */
 
-const SBM_VERSION = '5.0.2';
+const SBM_VERSION = '5.0.3';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -30858,9 +30858,11 @@ function sbmHomeChartsV9348_(snapshot,options) {
   try{home.getRange('F11:J11').breakApart();home.getRange('F11:J11').clearContent();}catch(ignoreOldDiagnostic){}
   // v9.3.56: Keep the existing over-grid image objects. Updating them in place
   // avoids the remove/insert race that made charts vanish at the end of refresh.
+  var pieBlob=null,barBlob=null,renderFailures=[];
+  var legendLabels=sbmHomeLegendLabels_(labels,nums);
+  try {
   var pieTable=Charts.newDataTable().addColumn(Charts.ColumnType.STRING,'作業状態')
     .addColumn(Charts.ColumnType.NUMBER,'件数');
-  var legendLabels=sbmHomeLegendLabels_(labels,nums);
   labels.forEach(function(label,i){pieTable.addRow([legendLabels[i],nums[i]]);});
   var pie=Charts.newPieChart().setDataTable(pieTable).setDimensions(230,190)
     .setOption('title','記事改善の状況').setOption('pieHole',0.42)
@@ -30870,11 +30872,10 @@ function sbmHomeChartsV9348_(snapshot,options) {
     .setOption('chartArea',{left:4,top:25,width:'94%',height:'80%'})
     .build();
   // Skip rendering when there is no actual daily history. No fabricated chart data.
-  var barBlob=null;
-  var pieBlob;
-  try {
     pieBlob=pie.getAs('image/png');
     if(!pieBlob||!pieBlob.getBytes().length)throw new Error('円グラフPNGが空です');
+  }catch(e){pieBlob=null;renderFailures.push("円グラフ生成: "+String(e));}
+  try {
     if(hasRankHistory){
       var barTable=Charts.newDataTable().addColumn(Charts.ColumnType.STRING,'日付');
       ['エース','成長','安定','育成','発芽','未発芽','未取得'].forEach(function(v){
@@ -30897,10 +30898,7 @@ function sbmHomeChartsV9348_(snapshot,options) {
       barBlob=bar.getAs('image/png');
       if(!barBlob||!barBlob.getBytes().length)throw new Error('棒グラフPNGが空です');
     }
-  }catch(eRender){
-    sbmLog_('HomeCharts','Error','PNG generation failed; existing images preserved: '+String(eRender));
-    throw new Error('PNG生成: '+String(eRender));
-  }
+  }catch(e){barBlob=null;renderFailures.push("棒グラフ生成: "+String(e));}
   // Complete sheet geometry BEFORE changing image content or anchors.
   home.setRowHeights(6,7,28);
   home.getRange('F11:J11').breakApart();
@@ -30911,52 +30909,45 @@ function sbmHomeChartsV9348_(snapshot,options) {
   SpreadsheetApp.flush();
 
   var props=PropertiesService.getDocumentProperties();
-  var failures=[];
-  if(options.trace)sbmHomeImageTraceV947_('charts.beforeCleanup');
-  // Cleanup must finish before either image is rendered. Never compare GAS object wrappers by identity.
-  var seen={};
-  home.getImages().forEach(function(img){
-    var title=String(img.getAltTextTitle()||'');
-    if(title!=='SBM_HOME_CHART_PIE'&&title!=='SBM_HOME_CHART_RANK')return;
-    if((title==='SBM_HOME_CHART_RANK'&&!hasRankHistory)||seen[title])img.remove();
-    else seen[title]=true;
-  });
-  home.getCharts().forEach(function(c){var info=c.getContainerInfo(),col=info.getAnchorColumn(),row=info.getAnchorRow();if(row>=5&&row<=12&&col>=1&&col<=10)home.removeChart(c);});
-  if(!hasRankHistory)props.deleteProperty('SBM_HOME_RANK_SIGNATURE_V942');
-  SpreadsheetApp.flush();
+  var failures=renderFailures.slice();
+  function images_(title){return home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===title;});}
+  function valid_(img,anchor,width){var a=img.getAnchorCell();return a.getRow()===anchor.getRow()&&a.getColumn()===anchor.getColumn()&&img.getWidth()===width&&img.getHeight()===190;}
   function refreshIfChanged_(title,blob,anchor,signature,propKey){
-    var img=home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===title;})[0];
+    if(!blob)return;
     var width=title==='SBM_HOME_CHART_PIE'?230:425;
-    if(img){
-      var a=img.getAnchorCell();
-      if(props.getProperty(propKey)===signature&&a.getRow()===anchor.getRow()&&a.getColumn()===anchor.getColumn()&&img.getWidth()===width&&img.getHeight()===190)return;
-      if(props.getProperty(propKey)!==signature){img.remove();SpreadsheetApp.flush();img=home.insertImage(blob,anchor.getColumn(),anchor.getRow());}
-    }else img=home.insertImage(blob,anchor.getColumn(),anchor.getRow());
-    img.setAltTextTitle(title);img.setAnchorCell(anchor);img.setAnchorCellXOffset(0);img.setAnchorCellYOffset(0);img.setWidth(width);img.setHeight(190);
+    var old=images_(title),img=old[0];
+    if(img&&props.getProperty(propKey)===signature&&valid_(img,anchor,width)&&old.length===1)return;
+    // Insert and verify the replacement before removing any previous image.
+    var fresh=null;
+    try{
+      fresh=home.insertImage(blob,anchor.getColumn(),anchor.getRow());
+      fresh.setAltTextTitle(title+'_PENDING');fresh.setAnchorCell(anchor);fresh.setAnchorCellXOffset(0);fresh.setAnchorCellYOffset(0);fresh.setWidth(width);fresh.setHeight(190);
+      SpreadsheetApp.flush();
+      if(!images_(title+'_PENDING').some(function(x){return valid_(x,anchor,width);}))throw new Error('新画像の配置確認に失敗');
+      fresh.setAltTextTitle(title);SpreadsheetApp.flush();
+      if(images_(title).length<old.length+1)throw new Error('新画像の存在確認に失敗');
+    }catch(e){if(fresh)try{fresh.remove();}catch(ignore){}throw e;}
+    old.forEach(function(x){x.remove();});
+    SpreadsheetApp.flush();
+    var actual=images_(title);
+    if(actual.length!==1||!valid_(actual[0],anchor,width))throw new Error('最終配置確認に失敗');
     props.setProperty(propKey,signature);
   }
-  try{refreshIfChanged_('SBM_HOME_CHART_PIE',pieBlob,home.getRange('A6'),JSON.stringify(nums),'SBM_HOME_PIE_SIGNATURE_V944');}
-  catch(ePie){failures.push('円グラフ配置: '+String(ePie));}
-  function placeRank_(){
-    refreshIfChanged_('SBM_HOME_CHART_RANK',barBlob,home.getRange('F6'),JSON.stringify(chartRows),'SBM_HOME_RANK_SIGNATURE_V942');
-    if(typeof options.deferRank!=='function')return;
+  function placeAll_(){
+    var errors=failures.slice();
+    function attempt_(title,blob,anchor,signature,key){
+      if(!blob)return;
+      for(var i=0;i<2;i++)try{refreshIfChanged_(title,blob,anchor,signature,key);return;}catch(e){if(i===1)errors.push(title+': '+String(e));}
+    }
+    attempt_('SBM_HOME_CHART_PIE',pieBlob,home.getRange('A6'),JSON.stringify(nums),'SBM_HOME_PIE_SIGNATURE_V944');
+    if(hasRankHistory)attempt_('SBM_HOME_CHART_RANK',barBlob,home.getRange('F6'),JSON.stringify(chartRows),'SBM_HOME_RANK_SIGNATURE_V942');
+    else {images_('SBM_HOME_CHART_RANK').forEach(function(x){x.remove();});props.deleteProperty('SBM_HOME_RANK_SIGNATURE_V942');}
     SpreadsheetApp.flush();
-    var ranks=home.getImages().filter(function(img){return String(img.getAltTextTitle()||'')==='SBM_HOME_CHART_RANK';});
-    if(ranks.length!==1||ranks[0].getAnchorCell().getRow()!==6||ranks[0].getAnchorCell().getColumn()!==6)throw new Error('ランクグラフ最終配置確認に失敗');
-    if(options.trace)sbmHomeImageTraceV947_('rank.finalPlacement');
+    if(errors.length){home.getRange('F12:J12').setValue('グラフ更新に失敗：Home画面の更新を実行してください');sbmLog_('HomeCharts','Warning',errors.join(' / '));throw new Error(errors.join(' / '));}
   }
-  var rankDeferred=hasRankHistory&&typeof options.deferRank==='function';
-  if(rankDeferred)options.deferRank(placeRank_);
-  else if(hasRankHistory){try{placeRank_();}catch(eRank){failures.push('ランクグラフ配置: '+String(eRank));}}
-  if(options.trace)sbmHomeImageTraceV947_('charts.beforeFinalFlush');
-  SpreadsheetApp.flush();
-  if(options.trace)sbmHomeImageTraceV947_('charts.afterFinalFlush');
-  var actual=home.getImages().map(function(img){return String(img.getAltTextTitle()||'');});
-  var pieImages=home.getImages().filter(function(img){return String(img.getAltTextTitle()||'')==='SBM_HOME_CHART_PIE';});
-  if(pieImages.length===1){var a=pieImages[0].getAnchorCell();if(a.getRow()!==6||a.getColumn()!==1)failures.push('円グラフ配置位置が不正');}
-  if(actual.filter(function(t){return t==='SBM_HOME_CHART_PIE';}).length!==1)failures.push('円グラフ画像の存在確認に失敗');
-  if(hasRankHistory&&!rankDeferred&&actual.filter(function(t){return t==='SBM_HOME_CHART_RANK';}).length!==1)failures.push('ランクグラフ画像の存在確認に失敗');
-  if(failures.length)throw new Error(failures.join(' / '));
+  // Both images are placed after daily cleanup, not just the rank image.
+  if(typeof options.deferRank==='function')options.deferRank(placeAll_);else placeAll_();
+
 }
 
 

@@ -1,3 +1,6 @@
+## v5.0.3
+Home charts: verify new image before deleting old; independent PNG rendering; retry placement; defer both charts until daily cleanup ends. GAS live verification pending.
+
 # SIMS Manager v5.0.0 — 正式配布候補
 
 開発基準: v9.4.12。Starter／Full共通。機能・Contract・マニフェストは変更しない。

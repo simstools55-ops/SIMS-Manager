@@ -2,9 +2,9 @@
 
 SIMS Manager and Shared Editorial Knowledge use independent version lines.
 
-- SIMS Manager current product version: `5.0.2`
-- Full display: `v5.0.2`
-- Starter display: `v5.0.2（エディション別表示は実行時ライセンス）`
+- SIMS Manager current product version: `5.0.3`
+- Full display: `v5.0.3`
+- Starter display: `v5.0.3（エディション別表示は実行時ライセンス）`
 - Shared Editorial Knowledge: `v3.5.0`
 
 Before every Repository ZIP is created:
