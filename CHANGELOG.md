@@ -1,3 +1,11 @@
+# SIMS Manager v5.0.2 — 追加診断原則通過
+
+通常改善は原則登録・モニター。具体的な重大被害と未解決の明示がある警告のみ追加診断。公開不可・利用者判断の既存ゲート、進行中案件、警告保存、測定・再診は維持。自由文の判定には限界がある。GAS実機未確認。
+
+# SIMS Manager v5.0.1 — 追加診断判定修正
+
+基準: v5.0.0 Followup Fix。公開OK・利用者判断なし・remeasureの場合、既存記述の根拠未確認かつ未変更の警告を通常登録へ。明示的な誤り・重大リスク・修正要求は除外しない。公開不可の明示は診断へ。既存進行中案件は維持。GAS実機未確認。
+
 # SIMS Manager v5.0.0 — 正式配布候補
 
 開発基準: v9.4.12。Starter／Full共通。機能・Contract・マニフェストは変更しない。
@@ -191,3 +199,7 @@ Three primary tables use compact widths and 9pt wrapped headers. Effect daily an
 
 ### v9.3.117
 - Prevent diagnostic HOLD snapshots from overwriting existing decision records.
+
+## 正式配布前の追加診断過剰判定対策
+公開可能な回答の明確な一般注意を除外し、未解決の正確性問題を優先。明示的な利用者判断と既存の追加診断再開を維持。プレビューと登録判定を統一。S3試験2本をtestsへ移動。
+Node判定13件、既存followup-v9385/v9386、構文、版整合、S3 state gate合格。S3 registration dry-runは元ZIPでもStrategy_Cases欠落試験で失敗するため別課題。GAS実機未確認。

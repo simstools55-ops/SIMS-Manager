@@ -731,6 +731,8 @@ RELEASE_NOTES_v1.0.0-sprint9.7.md
 RELEASE_NOTES_v1.0.0-sprint9.8.md
 RELEASE_NOTES_v1.0.0-sprint9.9.md
 RELEASE_NOTES_v5.0.0.md
+RELEASE_NOTES_v5.0.1.md
+RELEASE_NOTES_v5.0.2.md
 RELEASE_NOTES_v5.10.0-RC1.md
 RELEASE_NOTES_v5.10.0-RC4.md
 RELEASE_NOTES_v5.10.0-RC5.md
@@ -1521,8 +1523,6 @@ VERSION_AUDIT_v9.3.70.md
 VERSION_AUDIT_v9.3.71.md
 VERSION_POLICY.md
 apps-script/Code.gs
-apps-script/SBM_S3_REGISTRATION_DRYRUN_TEST.js
-apps-script/SBM_S3_STATE_GATE_TEST.js
 apps-script/appsscript.json
 config/template-url.example.json
 contracts/SIMS_DOCTOR_ARTICLE_SNAPSHOT_INPUT_V1.schema.json
@@ -2178,6 +2178,8 @@ tests/PRODUCT5_6_7_CONTRACT_V4_2_UAT.md
 tests/PRODUCT5_6_8_ARTICLE_H1_EFFECT_VISIBILITY_UAT.md
 tests/PRODUCT5_6_9_EFFECT_FORMAT_UAT.md
 tests/PRODUCT5_7_0_RC1_DOCTOR_OUTPATIENT_UAT.md
+tests/SBM_S3_REGISTRATION_DRYRUN_TEST.js
+tests/SBM_S3_STATE_GATE_TEST.js
 tests/SETUP_UAT.md
 tests/UAT_CHECKLIST.md
 tests/approval-gate-regression.js
@@ -2269,6 +2271,9 @@ tests/fixtures/valid/initial_medical_record.json
 tests/fixtures/valid/single_case_request.json
 tests/fixtures/vital_score/medical_record.json
 tests/fixtures/vital_score/result.json
+tests/followup-v500.js
+tests/followup-v501.js
+tests/followup-v502.js
 tests/followup-v9385.js
 tests/followup-v9386.js
 tests/history-sidebar-v9387.js

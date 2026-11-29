@@ -1,6 +1,6 @@
 // Read-only registration dry-run regression against canonical Code.gs.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const source=fs.readFileSync(__dirname+'/Code.gs','utf8');
+const source=fs.readFileSync(__dirname+'/../apps-script/Code.gs','utf8');
 const start=source.indexOf('function sbmS3RegistrationDryRunJson(');
 if(start<0)throw Error('registration dry-run missing');
 const code=source.slice(start,source.indexOf('\n}',start)+2);

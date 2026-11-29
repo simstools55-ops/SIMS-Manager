@@ -1,6 +1,6 @@
 // S3 state-gate regression: extract only the two pure functions from the canonical Code.gs.
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const code=fs.readFileSync(__dirname+'/Code.gs','utf8');
+const code=fs.readFileSync(__dirname+'/../apps-script/Code.gs','utf8');
 function extract(name){
  const start=code.indexOf('function '+name+'(');
  if(start<0)throw Error('Missing function in Code.gs: '+name);

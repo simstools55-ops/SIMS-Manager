@@ -1,1 +1,1 @@
-chore(sbm): freeze v9.4.12 functionality for distribution v5.0.0
+fix(sbm): default to monitoring and restrict urgent follow-up in v5.0.2

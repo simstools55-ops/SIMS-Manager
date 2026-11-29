@@ -1,4 +1,4 @@
-# SIMS Manager v5.0.0
+# SIMS Manager v5.0.2
 
 配布候補版（開発基準 v9.4.12）。Starter／Full共通。
 

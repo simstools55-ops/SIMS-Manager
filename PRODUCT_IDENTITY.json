@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "5.0.0",
+  "current_version": "5.0.2",
   "release_status": "DISTRIBUTION_CANDIDATE",
   "notes": "Frozen from v9.4.12; live verification pending.",
-  "version": "5.0.0",
+  "version": "5.0.2",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "5.0.0",
+  "starter_display_version": "5.0.2",
   "development_baseline": "9.4.12"
 }

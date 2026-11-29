@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 5.0.0
- * Release summary: Distribution baseline candidate; functionality frozen from v9.4.12.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.0.md.
+ * Current version: 5.0.2
+ * Release summary: Default-pass normal improvement follow-up; urgent exceptions only.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.2.md.
  */
 
-const SBM_VERSION = '5.0.0';
+const SBM_VERSION = '5.0.2';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -8499,31 +8499,21 @@ function sbmOpenImprovementFeedbackDialog() {
 }
 
 /** Writer v4.2の警告からDoctor追加診断「候補」だけを抽出する。Case登録はしない。 */
+// v5.0.2: default pass. Only explicit, current, unresolved urgent harm qualifies.
 function sbmWriterDoctorFollowupCandidates_(feedback) {
-  var raw = feedback && feedback.raw_json || '{}', obj = {};
-  try { obj = JSON.parse(String(raw)); } catch (ignore) { return []; }
-  var warnings = Array.isArray(obj.warnings) ? obj.warnings : [];
-  var out = [], seen = {};
-  function add(type, source, reason, targetUrl) {
-    var key = type + '|' + String(targetUrl || '').trim().toLowerCase();
-    if (seen[key]) return;
-    seen[key] = true;
-    out.push({type:type, source:source, reason:String(reason).slice(0,1000), target_url:String(targetUrl||''), status:'AUTO_DETECTED'});
-  }
-  warnings.forEach(function(value) {
-    var msg = String(value || '').trim();
-    if (!msg) return;
-    // 内部リンク不採用や単なる改善範囲の説明は診断不要。
-    if (/内部リンク候補.{0,30}(不採用|範囲外)/.test(msg)) return;
-    var urls = msg.match(/https?:\/\/[^\s（）)「」、。]+/g) || [];
-    var url = urls.length ? urls[0] : '';
-    if (/(類似記事|重複|カニバリ|検索意図|役割分担|差別化|統合)/.test(msg) && /(確認|判断|検討|可能性|疑い|推奨|必要)/.test(msg)) {
-      add('KEYWORD_STRATEGY','warnings',msg,url);
-    } else if (/(手順|設定|仕様|誤り|正確性|古い情報|変更)/.test(msg) && /(確認|異なる|場合がある|可能性|推奨|必要|更新)/.test(msg)) {
-      add('CONTENT_ACCURACY','warnings',msg,'');
-    }
+  var obj={};try{obj=JSON.parse(String(feedback&&feedback.raw_json||'{}'));}catch(ignore){return [];}
+  var out=[];
+  (Array.isArray(obj.warnings)?obj.warnings:[]).forEach(function(value){
+    var msg=String(value||'').trim();
+    // Require an explicit urgent consequence AND an outstanding issue in the same clause.
+    var clauses=msg.split(/[。\n；;]/);
+    var urgent=clauses.some(function(w){
+      if(/(?:解消済み|修正済み|削除済み|修正した|削除した|危険はない|損失はない|問題なし|該当しない)/.test(w)&&!/(未修正|未解決|残っている|残存)/.test(w))return false;
+      return /(?:人身事故|健康被害|生命の危険|重大な傷害|データ消失|データ損失|データが消える|金銭的損失|重大な金銭被害|個人情報漏えい|個人情報流出|法令違反|著作権侵害|重大なポリシー違反|サービス終了.{0,25}(?:利用不能|利用できない|記事が成立しない)|記事の主題.{0,15}成立しない)/.test(w) &&
+        /(?:未修正|未解決|残っている|残っています|残存|修正が必要|要修正|公開不可|公開を継続できない|修正できない|修正できず|直ちに対応|至急対応)/.test(w);
+    });
+    if(urgent)out.push({type:'CONTENT_ACCURACY',source:'warnings',reason:msg.slice(0,1000),target_url:'',status:'AUTO_DETECTED'});
   });
-  // knowledge_candidatesは学習情報であり、単独では診断候補に昇格させない。
   return out;
 }
 
@@ -8549,13 +8539,15 @@ function sbmAnalyzeImprovementFeedback(raw) {
       '作業状態：👀 モニター中へ変更\n' +
       '効果確認予定：' + data.recommended_review_days + '日後（' + reviewDate + '）';
     if (data.warnings.length) preview += '\n注意事項：' + data.warnings.join(' / ');
-    var followups = sbmWriterDoctorFollowupCandidates_(data);
-    if (followups.length) {
+    var followupDecision = sbmNormalImprovementFollowupDecision_(data,'INITIAL');
+    var followups = followupDecision.candidates;
+    if (followupDecision.required) {
       preview += '\n\n【aDoctor追加診断候補（未登録・未送信）】';
       followups.forEach(function(item, i) {
         preview += '\n' + (i+1) + '. ' + (item.type === 'CONTENT_ACCURACY' ? '記事内容の変更・更新' : 'キーワード戦略再評価') + '：' + item.reason;
       });
-      preview += '\n※通常改善の登録・モニター開始には影響しません。診断Caseは自動作成されません。';
+      if (!followups.length) preview += '\n公開可否または利用者判断の確認が必要です。';
+      preview += followupDecision.recommendation==='DOCTOR' ? '\n※登録前に追加診断が必要です。' : '\n※通常改善の登録・モニター開始には影響しません。';
     }
     return {ok:true,data:data,preview:preview,doctor_followup_candidates:followups};
   } catch (e) {
@@ -10274,49 +10266,17 @@ function sbmNormalImprovementPreserveFollowup_(key){
   return String(meta.workflow_type||'')==='NORMAL_IMPROVEMENT' &&
     meta.active!==false && sbmNormalImprovementFollowupStage_(meta.current_stage);
 }
-/** v9.3.28: SBM decides whether a Writer warning is an unresolved publication blocker.
- * Resolved cautions are retained in feedback, but never force user/Doctor decisions.
- */
-function sbmNormalImprovementWarningResolved_(warning){
-  var w=String(warning||'').trim();
-  if(!w)return true;
-  // Completed mitigation only; mixed or outstanding warnings remain eligible.
-  if(/(未解決|修正が必要|追加診断が必要|要修正|残っている|修正予定|削除予定|変更予定|未修正|残存)/.test(w))return false;
-  if(/未確認|確認できず|確認できなかった/.test(w)&&/本文から具体額を外し公式ページ参照に変更した/.test(w))return true;
-  // Explicitly completed mitigation, not merely a claim that information is uncertain.
-  return /(確認できなかった|未確認|裏付け.{0,12}ない|一次情報.{0,12}ない)/.test(w) &&
-    /(断定(しない|を避け|しない表現)|表現に変更|表現へ変更|削除(した|済み)|記載を見送|掲載しない|修正済み)/.test(w);
-}
+/** v5.0.2: publication gates are preserved; ordinary warnings never block registration. */
 function sbmNormalImprovementFollowupDecision_(normalized,phase){
   if(String(phase||'INITIAL')!=='INITIAL')return {required:false,reason:'FINAL_WRITER_NO_REDIAGNOSIS',candidates:[],recommendation:'REGISTER'};
   var source={};try{source=JSON.parse(String(normalized&&normalized.raw_json||'{}'));}catch(ignore){}
-  var pub=source.publication_result||{};
-  var userChanges=pub.user_decision_changes;
-  var hasUserChanges=Array.isArray(userChanges)?userChanges.length>0:!!(userChanges&&typeof userChanges==='object'&&Object.keys(userChanges).length);
-  var explicitlyPending=pub.has_user_decision_changes===true||hasUserChanges;
-  var publishable=pub.publishable_public_ok_changes===true;
-  // v9.3.35: warnings explicitly deferred to a future improvement are not blockers
-  // for the current, publishable Writer result. Preserve them in the saved feedback.
-  var unresolved=(Array.isArray(source.warnings)?source.warnings:[]).filter(function(w){
-    var text=String(w||'');
-    if(publishable&&!explicitlyPending&&sbmNormalImprovementWarningResolved_(text))return false;
-    if(publishable&&!explicitlyPending&&/(次回(の)?(改善|診断|見直し)|今後(の)?(改善|確認|検討)|今回(の)?(作業|修正|改善)?範囲外)/.test(text) &&
-       /(確認|検討|見直し|判断|推奨|未変更|残っている)/.test(text))return false;
-    return true;
-  });
-  var filtered=Object.assign({},normalized||{});
-  if(source&&typeof source==='object'){
-    var clone=Object.assign({},source);clone.warnings=unresolved;filtered.raw_json=JSON.stringify(clone);
-  }
-  var candidates=sbmWriterDoctorFollowupCandidates_(filtered)||[];
-  var high=candidates.some(function(c){return c.type==='CONTENT_ACCURACY';});
-  // Explicit outstanding user decisions cannot be silently bypassed.
-  if(explicitlyPending)return {required:true,reason:'EXPLICIT_USER_DECISION',candidates:candidates,recommendation:'DOCTOR'};
-  // When the Writer has delivered a publishable result and mitigated the warning,
-  // register normally. Other keyword issues remain independent, nonblocking issues.
-  if(publishable&&!high)return {required:candidates.length>0,reason:'RESOLVED_OR_INDEPENDENT_WARNINGS',candidates:candidates,recommendation:'REGISTER'};
-  return {required:candidates.length>0,reason:high?'UNRESOLVED_CONTENT_ACCURACY':'INDEPENDENT_KEYWORD_REVIEW',
-    candidates:candidates,recommendation:high?'DOCTOR':'REGISTER'};
+  var pub=source.publication_result||{},u=pub.user_decision_changes;
+  var pending=pub.has_user_decision_changes===true||(Array.isArray(u)?u.length>0:!!(u&&typeof u==='object'&&Object.keys(u).length));
+  var candidates=sbmWriterDoctorFollowupCandidates_(normalized);
+  if(pending)return {required:true,reason:'EXPLICIT_USER_DECISION',candidates:candidates,recommendation:'DOCTOR'};
+  if(pub.publishable_public_ok_changes===false)return {required:true,reason:'EXPLICIT_NOT_PUBLISHABLE',candidates:candidates,recommendation:'DOCTOR'};
+  if(candidates.length)return {required:true,reason:'URGENT_UNRESOLVED_HARM',candidates:candidates,recommendation:'DOCTOR'};
+  return {required:false,reason:'DEFAULT_REGISTER_MONITOR',candidates:[],recommendation:'REGISTER'};
 }
 /** Store the original Writer answer before asking the user; never mutate improvement history at this gate. */
 function sbmNormalImprovementFollowupIntake_(data,raw){
