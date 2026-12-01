@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 5.0.3
+ * Current version: 5.0.4
  * Release summary: Default-pass normal improvement follow-up; urgent exceptions only.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.3.md.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.4.md.
  */
 
-const SBM_VERSION = '5.0.3';
+const SBM_VERSION = '5.0.4';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -8351,8 +8351,8 @@ function sbmShowImprovementNaviDialog_(a,kind,reason,sourceSheet){
     'function analyzePasted(){var el=document.getElementById("pasted"),msg=document.getElementById("analyzeMsg");msg.textContent="解析中…";google.script.run.withFailureHandler(function(e){msg.textContent=(e&&e.message)||String(e)}).withSuccessHandler(function(r){if(!r.ok){msg.textContent=r.message;return}if(r.improvementReady){renderImprovementAdvice(r.improvementAdvice||[],false);var pe=document.getElementById("prompt");if(pe)pe.innerText=r.prompt||"";var cb=document.getElementById("copyPromptBtn");if(cb)cb.disabled=false;msg.textContent="解析完了（"+r.characterCount+"文字・"+r.sectionCount+"セクション）"}else{msg.textContent=r.message||"本文情報を確認できないため改善ガイドは保留です。"}}).sbmAnalyzePastedArticleSource(el.value,meta)}'+
     'function registerStarterComplete(){var b=document.getElementById("starterCompleteBtn"),st=document.getElementById("starterCompleteStatus");if(!b||!st)return;if(!confirm("ブログ側で記事の修正を公開済みですか？\\n公開後に登録すると、今日を起点に効果測定を開始します。"))return;b.disabled=true;b.textContent="登録中…";st.className="registerStatus busy";st.innerHTML="<span class=miniSpinner></span>改善履歴と効果測定を登録しています…";google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="改善完了を登録";st.className="registerStatus error";st.textContent=r&&r.message?r.message:"登録できませんでした。";return}b.style.display="none";st.className="registerStatus ok";st.textContent=r.effectSynced?"✓ 改善を登録し、改善の推移へ反映しました。7日目・14日目・21日目・28日目の効果測定へ進みます。":"改善履歴は登録しましたが、改善の推移への反映を確認できませんでした。設定・メンテナンスからシート修復を実行してください。"}).withFailureHandler(function(e){b.disabled=false;b.textContent="改善完了を登録";st.className="registerStatus error";st.textContent=e&&e.message?e.message:String(e)}).sbmRegisterStarterImprovementComplete(meta.articleId,meta.url,"Starter改善ナビに基づく記事改善を公開",JSON.stringify(finalAdvice||[]))}function validFeedbackFormat(f){f=String(f||"");if(f.indexOf("SIMS_FEEDBACK_V")!==0)return false;var n=f.substring("SIMS_FEEDBACK_V".length);return n!==""&&String(parseInt(n,10))===n}function extractFeedbackJson(raw){raw=String(raw||"").trim();if(!raw)return null;try{var direct=JSON.parse(raw);if(direct&&validFeedbackFormat(direct.format))return JSON.stringify(direct)}catch(ignore){}var marker=raw.lastIndexOf("SIMS_FEEDBACK_V");if(marker<0)return null;var starts=[],pos=marker;while(pos>=0&&starts.length<80){pos=raw.lastIndexOf("{",pos-1);if(pos>=0)starts.push(pos)}function blockAt(start){var depth=0,inStr=false,esc=false;for(var i=start;i<raw.length;i++){var ch=raw.charAt(i),cc=ch.charCodeAt(0);if(inStr){if(esc){esc=false;continue}if(cc===92){esc=true;continue}if(cc===34)inStr=false;continue}if(cc===34){inStr=true;continue}if(ch==="{")depth++;else if(ch==="}"){depth--;if(depth===0)return raw.substring(start,i+1);if(depth<0)return null}}return null}for(var j=0;j<starts.length;j++){var txt=blockAt(starts[j]);if(!txt)continue;try{var obj=JSON.parse(txt);if(obj&&validFeedbackFormat(obj.format))return JSON.stringify(obj)}catch(ignore2){}}return null}'+
     'function sbmRegisterProgress(message,kind){var st=document.getElementById("registerStatus");if(!st)return;st.className="registerStatus "+(kind||"busy");st.textContent=message}'+
-    'function sbmShowFollowupButton(workflowId){var b=document.getElementById("followupOpenBtn");if(!b)return;b.style.display="inline-block";b.disabled=false;b.onclick=function(){b.disabled=true;sbmRegisterProgress("追加診断画面を開いています…","busy");google.script.run.withSuccessHandler(function(r){if(!r||r.ok===false){b.disabled=false;sbmRegisterProgress((r&&r.message)||"追加診断画面を開けませんでした。未完了の作業から再開してください。","error");return}sbmRegisterProgress("追加診断画面を開きました。途中で閉じても未完了の作業から再開できます。","ok")}).withFailureHandler(function(e){b.disabled=false;sbmRegisterProgress((e&&e.message)||String(e),"error")}).sbmOpenNormalFollowupDialog(workflowId)}}'+
-    'function registerFeedback(){var raw=document.getElementById("writerResponse").value||"",b=document.getElementById("registerFeedbackBtn");if(!raw.trim()){sbmRegisterProgress("aWriterの回答を貼り付けてください。","error");return}b.disabled=true;b.textContent="処理中…";sbmRegisterProgress("① aWriter回答を解析中…","busy");setTimeout(function(){var jsonText=extractFeedbackJson(raw);if(!jsonText){sbmRegisterProgress("SIMS_FEEDBACK_V形式のJSONを抽出できませんでした。回答末尾を確認してください。","error");b.disabled=false;b.textContent="✅ 改善結果を登録";return}sbmRegisterProgress("② JSON抽出完了（"+jsonText.length.toLocaleString()+"文字）。追加診断の要否をサーバーで判定し、必要な保存処理を実行中…","busy");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){sbmRegisterProgress("処理を完了できませんでした："+((r&&r.message)||"詳細不明")+"。未完了の作業から状態を確認できます。","error");b.disabled=false;b.textContent="✅ 改善結果を登録";return}b.style.display="none";if(r.followupRequired||r.decisionRequired){sbmRegisterProgress(r.followupRequired?"SBMが追加診断を決定しました。下のボタンから進んでください。":(r.message||"登録は保留中です。"),r.followupRequired?"ok":"error");if(r.followupRequired)sbmShowFollowupButton(r.workflowId);return}if(!r.historyId&&!r.alreadyRegistered){sbmRegisterProgress("③ 保存結果を確認できません。改善履歴を確認してください。","error");return}sbmRegisterProgress("③ 改善結果の登録が完了しました（履歴ID："+(r.historyId||"登録済み")+"）。改善履歴・改善の推移を確認してください。","ok");document.getElementById("writerResponse").disabled=true}).withFailureHandler(function(e){sbmRegisterProgress("処理結果を確認できませんでした："+((e&&e.message)||String(e))+"。再実行する前に未完了の作業・改善履歴を確認してください。","error");b.disabled=false;b.textContent="状態確認後に再試行"}).sbmRegisterImprovementFeedbackJson(jsonText,meta.articleId,meta.url)},40)}'+
+    'function sbmShowFollowupButton(workflowId){var b=document.getElementById("followupOpenBtn");if(!b)return;b.style.display="inline-block";b.textContent="確認事項・次の処置を開く";b.disabled=false;b.onclick=function(){b.disabled=true;sbmRegisterProgress("追加診断画面を開いています…","busy");google.script.run.withSuccessHandler(function(r){if(!r||r.ok===false){b.disabled=false;sbmRegisterProgress((r&&r.message)||"追加診断画面を開けませんでした。未完了の作業から再開してください。","error");return}sbmRegisterProgress("追加診断画面を開きました。途中で閉じても未完了の作業から再開できます。","ok")}).withFailureHandler(function(e){b.disabled=false;sbmRegisterProgress((e&&e.message)||String(e),"error")}).sbmOpenNormalFollowupDialog(workflowId)}}'+
+    'function registerFeedback(){var raw=document.getElementById("writerResponse").value||"",b=document.getElementById("registerFeedbackBtn");if(!raw.trim()){sbmRegisterProgress("aWriterの回答を貼り付けてください。","error");return}b.disabled=true;b.textContent="処理中…";sbmRegisterProgress("① aWriter回答を解析中…","busy");setTimeout(function(){var jsonText=extractFeedbackJson(raw);if(!jsonText){sbmRegisterProgress("SIMS_FEEDBACK_V形式のJSONを抽出できませんでした。回答末尾を確認してください。","error");b.disabled=false;b.textContent="✅ 改善結果を登録";return}sbmRegisterProgress("② JSON抽出完了（"+jsonText.length.toLocaleString()+"文字）。追加診断の要否をサーバーで判定し、必要な保存処理を実行中…","busy");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){sbmRegisterProgress("処理を完了できませんでした："+((r&&r.message)||"詳細不明")+"。未完了の作業から状態を確認できます。","error");b.disabled=false;b.textContent="✅ 改善結果を登録";return}b.style.display="none";if(r.followupRequired||r.decisionRequired){sbmRegisterProgress(r.followupRequired?"SBMが追加診断を決定しました。下のボタンから進んでください。":(r.message||"登録は保留中です。"),r.followupRequired?"ok":"error");sbmShowFollowupButton(r.workflowId);return}if(!r.historyId&&!r.alreadyRegistered){sbmRegisterProgress("③ 保存結果を確認できません。改善履歴を確認してください。","error");return}sbmRegisterProgress("③ 改善結果の登録が完了しました（履歴ID："+(r.historyId||"登録済み")+"）。改善履歴・改善の推移を確認してください。","ok");document.getElementById("writerResponse").disabled=true}).withFailureHandler(function(e){sbmRegisterProgress("処理結果を確認できませんでした："+((e&&e.message)||String(e))+"。再実行する前に未完了の作業・改善履歴を確認してください。","error");b.disabled=false;b.textContent="状態確認後に再試行"}).sbmRegisterImprovementFeedbackJson(jsonText,meta.articleId,meta.url)},40)}'+
     'var naviClosing=false;function improvementNaviState(){var gw=document.getElementById("improvementGuideWrap"),iw=document.getElementById("internalLinksWrap"),pe=document.getElementById("prompt");return {currentStage:"NAVI_OPEN",detailLoaded:!!window.sbmDetailLoaded,promptReady:!!(pe&&String(pe.innerText||"").trim()&&String(pe.innerText||"").indexOf("準備しています")<0),guideOpen:!!(gw&&gw.style.display!=="none"),internalLinksOpen:!!(iw&&iw.style.display!=="none")}}function closeImprovementNavi(){if(naviClosing)return;naviClosing=true;google.script.host.close()}var checkpointStarted=false;function checkpointNaviOpen(){if(checkpointStarted)return;checkpointStarted=true;google.script.run.withFailureHandler(function(){}).sbmCheckpointImprovementNaviOpen(seed)}var detailLoadStarted=false;function startImprovementDetailLoad(){if(detailLoadStarted)return;detailLoadStarted=true;loadDetail()}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){checkpointNaviOpen();startImprovementDetailLoad()})}else{checkpointNaviOpen();startImprovementDetailLoad()}setTimeout(function(){checkpointNaviOpen();startImprovementDetailLoad()},0);</script></body></html>';
   // UI表示はユーザー操作の同期コンテキストで、既存の共通モーダル経路から実行する。
   // Checkpoint/GSC/本文取得はHTML描画後のgoogle.script.runに限定する。
@@ -10273,8 +10273,8 @@ function sbmNormalImprovementFollowupDecision_(normalized,phase){
   var pub=source.publication_result||{},u=pub.user_decision_changes;
   var pending=pub.has_user_decision_changes===true||(Array.isArray(u)?u.length>0:!!(u&&typeof u==='object'&&Object.keys(u).length));
   var candidates=sbmWriterDoctorFollowupCandidates_(normalized);
-  if(pending)return {required:true,reason:'EXPLICIT_USER_DECISION',candidates:candidates,recommendation:'DOCTOR'};
-  if(pub.publishable_public_ok_changes===false)return {required:true,reason:'EXPLICIT_NOT_PUBLISHABLE',candidates:candidates,recommendation:'DOCTOR'};
+  if(pending)return {required:true,reason:'EXPLICIT_USER_DECISION',candidates:candidates,recommendation:'USER'};
+  if(pub.publishable_public_ok_changes===false){if(!candidates.length)candidates.push({type:'PUBLICATION_GATE',reason:'aWriterが公開不可と明示しています。公開を妨げる具体的な問題と必要な処置を初回回答から確認してください。'});return {required:true,reason:'EXPLICIT_NOT_PUBLISHABLE',candidates:candidates,recommendation:'DOCTOR'};}
   if(candidates.length)return {required:true,reason:'URGENT_UNRESOLVED_HARM',candidates:candidates,recommendation:'DOCTOR'};
   return {required:false,reason:'DEFAULT_REGISTER_MONITOR',candidates:[],recommendation:'REGISTER'};
 }
@@ -10287,15 +10287,15 @@ function sbmNormalImprovementFollowupIntake_(data,raw){
   // v9.3.35: a previously held answer must not permanently block a now
   // publishable, decision-free result. Re-evaluate before returning the old stage.
   // Only USER_DECISION_PENDING is eligible; active Doctor/Writer work is preserved.
-  if(stage==='USER_DECISION_PENDING'){
+  if(stage==='USER_DECISION_PENDING'||(['DOCTOR_REQUEST_READY','DOCTOR_WAITING'].indexOf(stage)>=0&&!JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]').length)){
     var refreshed=sbmNormalImprovementFollowupDecision_(data,'INITIAL');
-    if(refreshed.recommendation==='REGISTER'&&!refreshed.candidates.some(function(c){return c.type==='CONTENT_ACCURACY';})){
-      return {ok:true,followupRequired:false,independentIssuePending:refreshed.candidates.length>0,workflowId:key};
-    }
-    sbmDoctorWorkflowWriteMeta_(key,{current_stage:'DOCTOR_REQUEST_READY',registration_status:'WAITING',
-      followup_attempted:true,followup_count:1,recommendation:'DOCTOR',decision_reason:refreshed.reason});
-    return {ok:true,followupRequired:true,decisionRequired:false,workflowId:key,stage:'DOCTOR_REQUEST_READY',
-      message:'SBMがaDoctorによる追加診断を決定しました。'};
+    sbmDoctorWorkflowWritePayload_(key,'INITIAL_WRITER_FEEDBACK',String(raw||''));
+    sbmDoctorWorkflowWritePayload_(key,'FOLLOWUP_CANDIDATES',JSON.stringify(refreshed.candidates));
+    sbmDoctorWorkflowWritePayload_(key,'DOCTOR_FOLLOWUP_REQUEST','');
+    if(refreshed.recommendation==='REGISTER'){sbmDoctorWorkflowWriteMeta_(key,{current_stage:'USER_APPROVED_REGISTERING',recommendation:'REGISTER',registration_status:'REGISTERING'});return {ok:true,followupRequired:false,workflowId:key};}
+    var next=refreshed.recommendation==='USER'?'USER_DECISION_PENDING':'DOCTOR_REQUEST_READY';
+    sbmDoctorWorkflowWriteMeta_(key,{current_stage:next,registration_status:'WAITING',followup_attempted:next==='DOCTOR_REQUEST_READY',recommendation:refreshed.recommendation,decision_reason:refreshed.reason});
+    return {ok:true,decisionRequired:next==='USER_DECISION_PENDING',followupRequired:next==='DOCTOR_REQUEST_READY',workflowId:key,stage:next,message:'保存済み回答を再確認しました。'};
   }
   if(sbmNormalImprovementFollowupStage_(stage)){
     return {ok:true,decisionRequired:stage==='USER_DECISION_PENDING',followupRequired:stage!=='USER_DECISION_PENDING',
@@ -10313,15 +10313,17 @@ function sbmNormalImprovementFollowupIntake_(data,raw){
   }
   sbmDoctorWorkflowWritePayload_(key,'INITIAL_WRITER_FEEDBACK',String(raw||''));
   sbmDoctorWorkflowWritePayload_(key,'FOLLOWUP_CANDIDATES',JSON.stringify(decision.candidates));
+  var next=decision.recommendation==='USER'?'USER_DECISION_PENDING':'DOCTOR_REQUEST_READY';
+  sbmDoctorWorkflowWritePayload_(key,'DOCTOR_FOLLOWUP_REQUEST','');
   sbmDoctorWorkflowWriteMeta_(key,{
-    workflow_type:'NORMAL_IMPROVEMENT',current_stage:'DOCTOR_REQUEST_READY',
+    workflow_type:'NORMAL_IMPROVEMENT',current_stage:next,
     registration_status:'WAITING',active:true,article_id:String(data.article_id||''),
     article_url:String(data.article_url||''),followup_attempted:false,followup_count:0,
-    recommendation:decision.recommendation,decision_reason:decision.reason,followup_attempted:true,followup_count:1,last_error:''
+    recommendation:decision.recommendation,decision_reason:decision.reason,followup_attempted:next==='DOCTOR_REQUEST_READY',followup_count:next==='DOCTOR_REQUEST_READY'?1:0,last_error:''
   });
-  return {ok:true,decisionRequired:false,followupRequired:true,workflowId:key,stage:'DOCTOR_REQUEST_READY',
+  return {ok:true,decisionRequired:next==='USER_DECISION_PENDING',followupRequired:next==='DOCTOR_REQUEST_READY',workflowId:key,stage:next,
     recommendation:decision.recommendation,candidates:decision.candidates,
-    message:'SBMがaDoctorによる追加診断を決定しました。'};
+    message:next==='USER_DECISION_PENDING'?'aWriterからの確認事項があります。確認画面を開いてください。':'SBMがaDoctorによる追加診断を決定しました。'};
 }
 /** User-approved transition. Register the saved answer directly, or explicitly request Doctor review. */
 function sbmNormalImprovementUserDecision(key,choice){
@@ -10340,6 +10342,7 @@ function sbmNormalImprovementUserDecision(key,choice){
       return {ok:true,stage:'USER_DECISION_PENDING',message:'判断を保留しました。未完了の作業から再開できます。'};
     }
     if(action==='DOCTOR'){
+      if(!JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]').length)throw new Error('診断事項がありません。');
       sbmDoctorWorkflowWriteMeta_(key,{current_stage:'DOCTOR_REQUEST_READY',registration_status:'WAITING',
         followup_attempted:true,followup_count:1,user_decision:'DOCTOR',user_decision_at:sbmNowText_()});
       return {ok:true,stage:'DOCTOR_REQUEST_READY',message:'利用者の選択によりaDoctor追加診断へ進みます。'};
@@ -10352,6 +10355,7 @@ function sbmNormalImprovementUserDecision(key,choice){
       throw new Error('保存済み回答の記事ID・URLが一致しません。');
     if(!sbmFindArticleDbByIdentity_(m.article_id,m.article_url))
       throw new Error('対象記事を記事管理で確認できません。');
+    if(sbmNormalImprovementFollowupDecision_(data,'INITIAL').required)throw new Error('未解決の確認事項があります。');
     var existing=sbmFindExistingImprovementFeedback_(data);
     if(existing.found){
       sbmNormalImprovementWorkflowComplete_(m.article_id,m.article_url);
@@ -10380,10 +10384,28 @@ function sbmNormalFollowupRequire_(key){
     throw new Error('追加診断中のWorkflowが見つかりません。');
   return m;
 }
+function sbmNormalUserAnswer(key,raw,skip,published){
+  try{
+    var m=sbmNormalFollowupRequire_(key);if(m.current_stage!=='USER_DECISION_PENDING')throw new Error('利用者確認待ちではありません。');
+    if(!published)throw new Error('公開更新を確認してください。');
+    var original=sbmDoctorWorkflowReadPayload_(key,'INITIAL_WRITER_FEEDBACK');
+    var data=sbmNormalizeImprovementFeedback_(skip?original:raw);
+    if(data.article_id!==m.article_id||sbmNormalizeUrl_(data.article_url)!==sbmNormalizeUrl_(m.article_url))throw new Error('記事ID・URLが一致しません。');
+    var obj=JSON.parse(data.raw_json),pub=obj.publication_result||{};
+    if(skip){if(pub.publishable_public_ok_changes===false||!Array.isArray(pub.public_ok_changes)||!pub.public_ok_changes.length)throw new Error('公開可能な変更を確認できません。');pub.deferred_user_decision_changes=pub.user_decision_changes||[];pub.user_decision_changes=[];pub.has_user_decision_changes=false;data=sbmNormalizeImprovementFeedback_(JSON.stringify(obj));}
+    var decision=sbmNormalImprovementFollowupDecision_(data,'INITIAL');
+    if(decision.recommendation==='USER')throw new Error('利用者判断が残っています。aWriterの確定回答を登録してください。');
+    if(skip){sbmDoctorWorkflowWritePayload_(key,'DEFERRED_USER_DECISIONS',JSON.stringify(pub.deferred_user_decision_changes));sbmDoctorWorkflowWritePayload_(key,'PRE_DECISION_WRITER_FEEDBACK',original);}
+    var gate=sbmNormalImprovementFollowupIntake_(data,data.raw_json);
+    if(gate.followupRequired)return {ok:true,stage:gate.stage};
+    return sbmNormalImprovementUserDecision(key,'REGISTER');
+  }catch(e){return {ok:false,message:String(e.message||e)};}
+}
 function sbmNormalFollowupRequestText_(key){
   var m=sbmNormalFollowupRequire_(key),raw=sbmDoctorWorkflowReadPayload_(key,'INITIAL_WRITER_FEEDBACK');
   if(!raw)throw new Error('初回aWriter回答が保存されていません。');
   var candidates=JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]');
+  if(!candidates.length||m.current_stage==='USER_DECISION_PENDING')throw new Error('診断事項がないか利用者確認待ちのため追加診断依頼を発行できません。');
   return '【SIMS aDoctor 追加診断依頼】\n'+
     '記事ID：'+String(m.article_id||'')+'\n記事URL：'+String(m.article_url||'')+'\n'+
     '今回のaWriter回答で見つかった未解決事項について、根拠に基づき診断してください。'+
@@ -10397,12 +10419,19 @@ function sbmNormalFollowupRequestText_(key){
 function sbmNormalFollowupGet(key){
   var m=sbmNormalFollowupRequire_(key),stage=String(m.current_stage||'');
   var request=sbmDoctorWorkflowReadPayload_(key,'DOCTOR_FOLLOWUP_REQUEST');
-  if(!request){request=sbmNormalFollowupRequestText_(key);sbmDoctorWorkflowWritePayload_(key,'DOCTOR_FOLLOWUP_REQUEST',request);}
+  var original=sbmDoctorWorkflowReadPayload_(key,'INITIAL_WRITER_FEEDBACK'), obj=JSON.parse(sbmNormalizeImprovementFeedback_(original).raw_json), pub=obj.publication_result||{};
+  var questions=Array.isArray(pub.user_decision_changes)?pub.user_decision_changes:[];
+  if(['DOCTOR_REQUEST_READY','DOCTOR_WAITING'].indexOf(stage)>=0&&!JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]').length){
+    sbmNormalImprovementFollowupIntake_(sbmNormalizeImprovementFeedback_(original),original);
+    m=sbmDoctorWorkflowReadMeta_(key);stage=m.current_stage;request='';
+  }
+  if(['DOCTOR_REQUEST_READY','DOCTOR_WAITING'].indexOf(stage)>=0){request=sbmNormalFollowupRequestText_(key);sbmDoctorWorkflowWritePayload_(key,'DOCTOR_FOLLOWUP_REQUEST',request);}
+  else if(stage==='USER_DECISION_PENDING')request='';
   var article=sbmFindArticleDbByIdentity_(m.article_id,m.article_url)||{};
   return {ok:true,workflowId:key,stage:stage,doctorDecision:String(m.doctor_decision||''),articleId:m.article_id,articleUrl:m.article_url,articleTitle:String(article['記事タイトル']||article['H1タイトル']||''),
     recommendation:String(m.recommendation||((JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]')).some(function(c){return c.type==='CONTENT_ACCURACY';})?'DOCTOR':'REGISTER')),decisionReason:String(m.decision_reason||''),
     candidates:JSON.parse(sbmDoctorWorkflowReadPayload_(key,'FOLLOWUP_CANDIDATES')||'[]'),
-    doctorRequest:request,doctorResponse:sbmDoctorWorkflowReadPayload_(key,'DOCTOR_FOLLOWUP_RESPONSE'),
+    questions:questions,initialWriterResponse:original,doctorRequest:request,doctorResponse:sbmDoctorWorkflowReadPayload_(key,'DOCTOR_FOLLOWUP_RESPONSE'),
     writerRequest:['WRITER_FINAL_REQUEST_READY','WRITER_FINAL_WAITING','WRITER_FINAL_RECEIVED'].indexOf(stage)>=0?sbmNormalFollowupEnsureWriterRequest_(key,m):sbmDoctorWorkflowReadPayload_(key,'FINAL_WRITER_REQUEST'),
     finalWriterResponse:sbmDoctorWorkflowReadPayload_(key,'FINAL_WRITER_FEEDBACK')};
 }
@@ -10528,13 +10557,14 @@ function sbmOpenNormalFollowupDialog(key){
     'function articleButton(){if(d.articleUrl)btn("この記事を開く",openArticle)}'+
     'var busy=false;function lock(v){busy=v;Array.prototype.forEach.call(document.querySelectorAll("button"),function(b){b.disabled=v})}function run(name,args,cb){if(busy)return;lock(true);status("操作を受け付けました。保存・処理中です…");var x=google.script.run.withSuccessHandler(function(r){lock(false);if(!r||!r.ok){status(r&&r.message||"処理できませんでした",true);if(r&&r.resume){var msg=r.message;reload(msg)}return}status(r.message||"保存しました");cb&&cb(r)}).withFailureHandler(function(e){lock(false);status(e&&e.message||String(e),true)});x[name].apply(x,args)}'+
     'function completed(){el("summary").textContent="記事："+d.articleId;el("body").innerHTML="<h3>改善登録が完了しました</h3><p>追加修正は不要です。改善結果を登録しました。</p>";status("登録完了");btn("閉じる",function(){google.script.host.close()})}function confirmPublished(){var l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";l.appendChild(c);l.appendChild(document.createTextNode(" 初回aWriterの修正・公開は完了しています"));el("body").appendChild(l);return c}function advance(response,c){if(!c.checked){status("初回の修正・公開が完了していることを確認してください。",true);return}run("sbmNormalFollowupAdvance",[key,response,true],function(r){if(r.registered)completed();else reload()})}function render(){el("summary").textContent="記事："+d.articleId+(d.articleTitle?"　"+d.articleTitle:"")+"　現在の作業："+({WRITER_FINAL_REQUEST_READY:"aWriterへの再依頼",WRITER_FINAL_WAITING:"aWriter回答待ち",WRITER_FINAL_RECEIVED:"aWriter回答の登録",DOCTOR_REQUEST_READY:"aDoctorへの追加診断",DOCTOR_WAITING:"aDoctor回答待ち",DOCTOR_RESPONSE_RECEIVED:"診断結果の確認",FOLLOWUP_REGISTERING:"改善結果の登録中",USER_DECISION_PENDING:"改善前の確認事項"}[d.stage]||"処置を確認中");el("body").innerHTML="";el("copyStatus").textContent="";'+
+    'if(d.stage==="USER_DECISION_PENDING"&&d.recommendation==="USER"){var n=document.createElement("div");n.className="note";n.textContent="aWriterからの確認事項です。質問に回答して確定版を受け取ってください。未回答の場合は閉じても再開できます。";el("body").appendChild(n);(d.questions||[]).forEach(function(q,i){var p=document.createElement("p");p.textContent=(i+1)+". "+(q.question||q.target||"利用者判断")+" / "+(q.reason||"");el("body").appendChild(p)});var r=field("回答後のaWriter確定JSON","",true);var c=confirmPublished();btn("確定回答を登録",function(){run("sbmNormalUserAnswer",[key,r.value,false,c.checked],function(x){if(x.registered)completed();else reload()})});btn("今回は判断項目を修正せず登録",function(){if(!confirm("利用者判断の変更を見送り、公開可能な修正のみ登録しますか？"))return;run("sbmNormalUserAnswer",[key,"",true,c.checked],function(x){if(x.registered)completed();else reload()})});btn("未回答・後で再開",function(){google.script.host.close()});return}'+
     'if(d.stage==="USER_DECISION_PENDING"||d.stage==="USER_APPROVED_REGISTERING"||(d.stage==="DOCTOR_REQUEST_READY"&&d.recommendation!=="DOCTOR")){var a=d.candidates||[],high=d.recommendation==="DOCTOR";var msg=high?"今回の修正の正確性に関わる可能性があります。aDoctorで確認することを推奨します。":"今回の改善とは独立した検討課題です。改善登録を先に進め、別途確認する課題として後から扱うことを推奨します。";el("summary").textContent="記事："+d.articleId+"　改善前の確認事項";var n=document.createElement("div");n.className="note";n.textContent="【SBM推奨】"+msg+"\\n\\n【判断が必要な内容】\\n"+a.map(function(x,i){return (i+1)+". "+x.reason}).join("\\n");el("body").appendChild(n);if(d.stage==="USER_APPROVED_REGISTERING"){btn("登録結果を確認・再開",function(){run("sbmNormalImprovementUserDecision",[key,"REGISTER"],function(r){if(r.registered){el("body").innerHTML="改善結果の登録が完了しました。";status("通常改善の登録が完了しました。追加診断は不要です。")}else reload()})});return}btn("SBMの判定に従って続行",function(){run("sbmNormalImprovementUserDecision",[key,high?"DOCTOR":"REGISTER"],function(r){if(r.registered){el("body").innerHTML="改善結果の登録が完了しました。";status("通常改善の登録が完了しました。")}else reload()})});return}'+
 
     'if(d.stage==="DOCTOR_REQUEST_READY"||d.stage==="DOCTOR_WAITING"){var t=field("① aDoctor診断依頼文（コピーしてClaudeへ）",d.doctorRequest,false);btn("依頼文をコピー",function(){copyRequest(t)});articleButton();var r=field("② aDoctor回答を貼り付け",d.doctorResponse,true);var c=confirmPublished();btn("診断結果を登録して進む",function(){if(!r.value.trim()){status("aDoctorの回答を貼り付けてください。",true);return}advance(r.value,c)});return}'+
     'if(d.stage==="DOCTOR_RESPONSE_RECEIVED"||(d.stage==="FOLLOWUP_REGISTERING"&&d.doctorDecision==="NO_REVISION")){field("aDoctor診断結果（追加修正不要）",d.doctorResponse,false);var c=confirmPublished();btn("改善登録を完了する",function(){advance("",c)});return}'+
     'if(d.stage==="WRITER_FINAL_REQUEST_READY"||d.stage==="WRITER_FINAL_WAITING"||d.stage==="WRITER_FINAL_RECEIVED"||d.stage==="FOLLOWUP_REGISTERING"){var t=field("③ aWriter再依頼文（コピーしてClaudeへ）",d.writerRequest,false);btn("依頼文をコピー",function(){copyRequest(t)});articleButton();var r=field("④ aWriter処置結果JSON（公開後に登録）",d.finalWriterResponse,true);btn("最終回答を登録",function(){run("sbmNormalFollowupRegister",[key,r.value],function(){el("body").innerHTML="登録完了"})});return}status("再開できない段階です："+d.stage,true)}'+
     'function reload(message){run("sbmNormalFollowupGet",[key],function(r){d=r;render();if(typeof message==="string")status(message,true)})}render();</script></body></html>';
-  sbmShowThemedModalDialog_(HtmlService.createHtmlOutput(html).setWidth(800).setHeight(740),'aDoctorによる追加診断');
+  sbmShowThemedModalDialog_(HtmlService.createHtmlOutput(html).setWidth(800).setHeight(740),data.stage==='USER_DECISION_PENDING'?'aWriterからの確認事項':'aDoctorによる追加診断');
   return {ok:true};
 }
 
