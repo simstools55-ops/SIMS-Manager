@@ -1,18 +1,18 @@
 # SIMS Manager
 
-> **Current product:** SIMS Manager v5.0.4
+> **Current product:** SIMS Manager v5.0.5
 > **Version policy:** `vX.Y.Z` (major.minor.patch)  
 > **Shared Editorial Knowledge:** v3.5.0
 
 ## Current release
 
-- Product Version: `5.0.4`
+- Product Version: `5.0.5`
 - Shared Version: `3.5.0`
 - Repository Type: `Product`
 - Release type: `DISTRIBUTION_CANDIDATE`
 - Edition model: Unified runtime license
 
-> Current release: SIMS Manager Product v5.0.4
+> Current release: SIMS Manager Product v5.0.5
 
 ## v6.5.20 — 記事固有の改善指示を画面とaWriterで共通化
 
@@ -214,3 +214,5 @@ Product 5.3.1では、Writer依頼文のサイト情報を `SiteID / SiteName / 
 ## SIMS Article Doctor 記事診断連携（5.7.0 RC2）
 
 選択した1記事について、独立製品SIMS Article Doctor向けの診断依頼JSONを手動生成できます。日次処理や記事ランクには接続していません。
+
+v5.0.5: 改善中の記事は旧改善履歴のみで通常改善Workflowを除外しない。日次の移管済みデータ削除は記事管理がモニター中の場合に限定。既に削除されたWorkflowは復元しない。GAS実機未確認。

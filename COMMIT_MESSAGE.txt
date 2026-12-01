@@ -1,1 +1,1 @@
-fix(sbm): separate writer user decisions from follow-up diagnosis (v5.0.4)
+fix(sbm): preserve active improvement workflows across historical cycles (v5.0.5)

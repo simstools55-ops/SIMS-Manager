@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 5.0.4
+ * Current version: 5.0.5
  * Release summary: Default-pass normal improvement follow-up; urgent exceptions only.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.4.md.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.5.md.
  */
 
-const SBM_VERSION = '5.0.4';
+const SBM_VERSION = '5.0.5';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -12133,8 +12133,18 @@ function sbmNormalImprovementWorkflowComplete_(articleId,url){
 }
 // 改善の推移に正式登録済みの通常改善は、Workflow METAが旧状態のままでも未完了扱いしない。
 // ArticleIDを第一キー、URLを補助キーとして照合する。
+function sbmResumeArticleStateIndexV505_(){
+  var idx={ids:{},urls:{}};
+  (sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB)||[]).forEach(function(r){
+    var id=String(r['ArticleID']||'').trim(),url=sbmNormalizeUrl_(r['記事URL']||''),state=String(r['作業状態']||'').trim();
+    if(id)idx.ids[id]=state;if(url)idx.urls[url]=state;
+  });return idx;
+}
+function sbmResumeArticleStateV505_(idx,id,url){
+  return (id&&idx.ids[id])||(url&&idx.urls[url])||'';
+}
 function sbmNormalImprovementRegisteredEffectIndex_(){
-  var rows=sbmRowsAsObjects_(SBM_SHEETS.EFFECT)||[],idx={ids:{},urls:{}};
+  var rows=sbmRowsAsObjects_(SBM_SHEETS.EFFECT)||[],idx={ids:{},urls:{},articleStates:sbmResumeArticleStateIndexV505_()};
   rows.forEach(function(r){
     var id=String(r['ArticleID']||'').trim(),url=sbmNormalizeUrl_(String(r['記事URL']||''));
     // 改善・治療開始日がある行だけを正式な改善サイクルとして扱う。
@@ -12155,6 +12165,7 @@ function sbmNormalImprovementRegisteredEffectIndex_(){
 function sbmNormalImprovementAlreadyRegistered_(meta,effectIndex){
   meta=meta||{};effectIndex=effectIndex||{ids:{},urls:{}};
   var id=String(meta.article_id||'').trim(),url=sbmNormalizeUrl_(String(meta.article_url||''));
+  if(effectIndex.articleStates&&sbmResumeArticleStateV505_(effectIndex.articleStates,id,url)==='改善中')return false;
   return !!((id&&effectIndex.ids&&effectIndex.ids[id])||(url&&effectIndex.urls&&effectIndex.urls[url]));
 }
 function sbmFindAllNormalImprovementWorkflows_(wfIndex){
@@ -22367,9 +22378,11 @@ function sbmPurgeUnfinishedDataForEffectTransferred_(snapshot){
   var endedIds={},endedUrls={},tEnded=new Date();
   try{(snapshot.observationEndedCandidates||sbmObservationEndedTodayCandidates_(snapshot)).forEach(function(c){var id=String(c.articleId||'').trim(),u=sbmNormalizeUrl_(c.url||'');if(id)endedIds[id]=1;if(u)endedUrls[u]=1;});}catch(ignoreEnded){}
   var endedSec=sbmSecondsSince_(tEnded);
+  var articleStates=sbmResumeArticleStateIndexV505_();
   rows.forEach(function(r){
     var aid=String(r['ArticleID']||'').trim(),url=sbmNormalizeUrl_(r['記事URL']||'');
     if(!aid&&!url)return;
+    if(sbmResumeArticleStateV505_(articleStates,aid,url)!=='モニター中')return;
     if((aid&&endedIds[aid])||(url&&endedUrls[url]))return;
     var key=aid?'ID:'+aid:'URL:'+url;
     targets[key]={articleId:aid,articleUrl:url};

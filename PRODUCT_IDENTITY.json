@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "5.0.4",
+  "current_version": "5.0.5",
   "release_status": "DISTRIBUTION_CANDIDATE",
-  "notes": "User decision gate; GAS live verification pending.",
-  "version": "5.0.4",
+  "notes": "Active workflow visibility and purge guard; GAS live verification pending.",
+  "version": "5.0.5",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "5.0.4",
+  "starter_display_version": "5.0.5",
   "development_baseline": "9.4.12"
 }
