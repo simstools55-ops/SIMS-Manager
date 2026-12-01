@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "5.0.5",
-  "release_status": "DISTRIBUTION_CANDIDATE",
-  "notes": "Active workflow visibility and purge guard; GAS live verification pending.",
-  "version": "5.0.5",
+  "current_version": "9.5.0",
+  "release_status": "UAT_CANDIDATE",
+  "notes": "作業状態の絵文字付き表記を正規化し、改善中Workflowの旧履歴による除外とモニター中判定の不一致を修正。既存の利用者判断復旧経路を維持。GAS実機未確認。",
+  "version": "9.5.0",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "5.0.5",
-  "development_baseline": "9.4.12"
+  "starter_display_version": "9.5.0",
+  "development_baseline": "5.0.5"
 }

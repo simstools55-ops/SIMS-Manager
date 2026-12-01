@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 5.0.5
- * Release summary: Default-pass normal improvement follow-up; urgent exceptions only.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v5.0.5.md.
+ * Current version: 9.5.0
+ * Release summary: Normalize resume and cleanup work-state comparisons.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v9.5.0.md.
  */
 
-const SBM_VERSION = '5.0.5';
+const SBM_VERSION = '9.5.0';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -12141,7 +12141,12 @@ function sbmResumeArticleStateIndexV505_(){
   });return idx;
 }
 function sbmResumeArticleStateV505_(idx,id,url){
-  return (id&&idx.ids[id])||(url&&idx.urls[url])||'';
+  var raw=(id&&idx.ids[id])||(url&&idx.urls[url])||'';
+  // v9.5.0: compare canonical work states, not display emoji.
+  var state=sbmNormalizeWorkState_(raw);
+  if(state==='✏️ 改善中')return '改善中';
+  if(state==='👀 モニター中')return 'モニター中';
+  return raw;
 }
 function sbmNormalImprovementRegisteredEffectIndex_(){
   var rows=sbmRowsAsObjects_(SBM_SHEETS.EFFECT)||[],idx={ids:{},urls:{},articleStates:sbmResumeArticleStateIndexV505_()};
