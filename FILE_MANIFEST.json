@@ -49,7 +49,7 @@
   },
   {
     "path": "CHANGELOG.md",
-    "sha256": "daeb19b2c073ec1ee2164fe9b450803c98e0e6d9a6fd70290046bccb508c353b"
+    "sha256": "2da76c6e7b9cdaab3ebf8e4ab9bef6804d29425011b24f680f99e6bd5751faf4"
   },
   {
     "path": "CLEANUP_AUDIT_v9.3.0.md",
@@ -1425,7 +1425,7 @@
   },
   {
     "path": "GITHUB_COMMIT_v9.5.1.txt",
-    "sha256": "27da25bb79f2ffd39100878d2011e1c65c08ca7aa2d8d0ff379f47b4306cb5c9"
+    "sha256": "0b64f24f813115374abac31d66c6011c250a392baea5ec5edcf6ace874665ceb"
   },
   {
     "path": "GITHUB_RELEASE_NOTES.md",
@@ -1645,7 +1645,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "650fa4ae69b438a4117afdadec3b2d7ee663aa98d56e0c03ea5a9c8b0bca4625"
+    "sha256": "8fb60b273dffcf4ed465c43d66bce6be7a478ff0f5e68ac1ab0bcd5a83c2e7d2"
   },
   {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
@@ -1973,7 +1973,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "1ba766a0c3443e3b0f494e4b71f17bc412d07b7a20b37540a1014f04125b3b0c"
+    "sha256": "edab171138b36987d285d4a4fa9f6a4e7d93646a4614a8fd8d8a926a3e852030"
   },
   {
     "path": "README.txt",
@@ -5533,7 +5533,7 @@
   },
   {
     "path": "RELEASE_NOTES_v9.5.1.md",
-    "sha256": "88042a10488c160d08047fb18f5225dd6c45a56dd24a586766de7f360ec4bf0f"
+    "sha256": "7ef2be2a74f887c76c37381ae24981978a665c04b78e99078f20913157a798f7"
   },
   {
     "path": "REVENUE_FIRST_IMPROVEMENT_POLICY.md",
@@ -6137,7 +6137,7 @@
   },
   {
     "path": "VERSION_AUDIT_v9.5.1.md",
-    "sha256": "208a97a5b77dc2d0b41707e10ff5896f81de746a193b472d123150317842ef55"
+    "sha256": "725cdb8888122d099a900c5d4a124429065fbe7a5d26115de68598102740d1a0"
   },
   {
     "path": "VERSION_POLICY.md",
