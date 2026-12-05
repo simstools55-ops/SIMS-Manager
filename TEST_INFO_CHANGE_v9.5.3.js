@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const src=fs.readFileSync(__dirname+'/apps-script/Code.gs','utf8');
+function fn(n){let a=src.indexOf('function '+n+'(');assert(a>=0);let b=src.indexOf('\n}',a);return src.slice(a,b+2);}
+const record={articleId:'A000003',articleUrl:'https://example.com/a',requestId:'R'};
+let rows=[];const c={sbmLicenseRequireForProcessing_:()=>true,sbmInfoChangeLoadRecord_:()=>({record}),sbmInfoChangeActiveContext_:()=>({ok:true,context:{...record,workState:'✔️ 完了'}}),sbmUrlEquals_:(a,b)=>a===b,SBM_SHEETS:{FEEDBACK_HISTORY:'h'},sbmRowsAsObjects_:()=>rows};vm.createContext(c);for(const n of ['sbmMonitoringLifecycleFromHistory_','sbmInfoChangeLegacyKey953_','sbmInfoChangeOldRows953_','sbmInfoChangeCycleAudit'])vm.runInContext(fn(n),c);
+const base={'ArticleID':record.articleId,'記事URL':record.articleUrl,'改善履歴ID':'','改善日':'2026-08-02'};
+const done={...base,_rowNumber:22,'モニター状態':'COMPLETED','改善概要':'old done'};const active={...base,_rowNumber:24,'状態':'モニター中','最終判定':'経過観察中','改善概要':'old active'};const other={...active,_rowNumber:25,ArticleID:'A000011','記事URL':'https://example.com/b'};
+rows=[done,active,other];let a=c.sbmInfoChangeCycleAudit(record);assert(a.ok);assert.equal(a.warnings.length,0);assert.equal(a.legacyKeys.length,1);assert.equal(c.sbmInfoChangeOldRows953_(rows,record,a.activeHistoryIds,a.legacyKeys,'H1')[0]._rowNumber,24);
+active['モニター状態']='INTERRUPTED_INFO_UPDATE';assert.equal(c.sbmInfoChangeOldRows953_(rows,record,[],a.legacyKeys,'H1')[0]._rowNumber,24);delete active['モニター状態'];
+rows=[{...done,'改善概要':'old active'},active,other];assert.equal(c.sbmInfoChangeCycleAudit(record).warnings.length,0);rows=[done,active,{...active,_rowNumber:26}];assert(c.sbmInfoChangeCycleAudit(record).warnings.length);rows=[done,{...active,'記事URL':'https://example.com/wrong'}];assert(!c.sbmInfoChangeCycleAudit(record).ok);rows=[done,{...active,'改善履歴ID':'H9'},{...other,'改善履歴ID':'H9'}];assert(c.sbmInfoChangeCycleAudit(record).warnings.length);console.log('PASS: legacy selection, retry, ambiguous fingerprint, multiple active, URL conflict, global ID collision');

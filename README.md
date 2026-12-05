@@ -1,18 +1,18 @@
 # SIMS Manager
 
-> **Current product:** SIMS Manager v9.5.1
+> **Current product:** SIMS Manager v9.5.3
 > **Version policy:** `vX.Y.Z` (major.minor.patch)  
 > **Shared Editorial Knowledge:** v3.5.0
 
 ## Current release
 
-- Product Version: `9.5.1`
+- Product Version: `9.5.3`
 - Shared Version: `3.5.0`
 - Repository Type: `Product`
-- Release type: `RELEASED`
+- Release type: `DISTRIBUTION_CANDIDATE`
 - Edition model: Unified runtime license
 
-> Current release: SIMS Manager Product v9.5.1
+> Current release: SIMS Manager Product v9.5.3
 
 ## v6.5.20 — 記事固有の改善指示を画面とaWriterで共通化
 
@@ -215,4 +215,4 @@ Product 5.3.1では、Writer依頼文のサイト情報を `SiteID / SiteName / 
 
 選択した1記事について、独立製品SIMS Article Doctor向けの診断依頼JSONを手動生成できます。日次処理や記事ランクには接続していません。
 
-v9.5.1: 通常改善の利用者確認・追加診断・再依頼ダイアログの共通非同期処理に回転マークを追加。質問と理由を分離し、質問コピーと公開確認の配置を改善。登録ロジック変更なし。運用試験終了・正式リリース承認（運営者申告、2026-12-02）。
+v9.5.3: 記載サービス変更の完了登録で旧形式の履歴ID空欄に対応。記事ID・URL・履歴情報・状態で終了対象を限定し、阻止理由を表示。ローカル照合試験合格、GAS実機未確認。

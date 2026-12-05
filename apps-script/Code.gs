@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.5.1
- * Release summary: Normalize resume and cleanup work-state comparisons.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v9.5.1.md.
+ * Current version: 9.5.3
+ * Release summary: Info-change Writer deletion validation, inline feedback and resume integration.
+ * Full release history: see CHANGELOG.md and RELEASE_NOTES_v9.5.3.md.
  */
 
-const SBM_VERSION = '9.5.1';
+const SBM_VERSION = '9.5.3';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -23881,6 +23881,14 @@ function sbmResumeSelectedWorkflow(workflowType,workflowId,virtualFollowUp){
   try{
     workflowType=String(workflowType||'DOCTOR').trim().toUpperCase();
     workflowId=String(workflowId||'').trim();
+    if(workflowType==='INFO_CHANGE'){
+      if(!sbmHasFullCapability_())throw new Error('Full Edition専用です。');
+      var matches=sbmInfoChangeLegacyCandidates_().filter(function(x){return x.requestId===workflowId;});
+      if(matches.length!==1)throw new Error('保存済み案件を確認できません。');
+      var selected=sbmInfoChangeResumeLegacy(matches[0].articleId,workflowId);
+      if(!selected.ok)throw new Error(selected.message);
+      sbmOpenSelectedInfoUpdate();return {ok:true};
+    }
     if(workflowType==='SERP_ENTRY_CHECK'){if(!workflowId)throw new Error('SERP参入余地チェックWorkflowが見つかりません。');sbmOpenSerpEntryCheckDialog(workflowId);return {ok:true};}
     if(workflowType==='PRECISION_MULTI_WRITER'){var snapshot=sbmDoctorMultiWriterResumeSnapshot(workflowId);if(!snapshot.ok||snapshot.pending_count===0)throw new Error(snapshot.message||'再開できる記事がありません。');sbmDoctorOpenMultiWriterResumeInspector(workflowId);return {ok:true};}
     if(workflowType==='NORMAL_IMPROVEMENT'){
@@ -23910,7 +23918,7 @@ function sbmDoctorShowResumeCaseChooser_(items){
     'body{font-family:Arial,"Noto Sans JP",sans-serif;margin:0;padding:18px;color:#202124;background:#f8f9fa}h2{margin:0 0 6px;font-size:20px}.sub{font-size:13px;color:#5f6368;line-height:1.6;margin-bottom:12px}.item{background:#fff;border:1px solid #dadce0;border-radius:10px;padding:13px;margin:10px 0}.item.recommend{border-left:5px solid #f9ab00}.title{font-weight:700;font-size:14px}.work{font-size:15px;color:#174ea6;font-weight:700;margin:5px 0}.meta{font-size:12px;color:#5f6368;line-height:1.6}.next{background:#f1f5ff;border-radius:6px;padding:8px;margin-top:8px;font-size:13px}.cleanup{background:#fef7e0;border-radius:6px;padding:8px;margin-top:8px;font-size:12px;color:#7a4b00}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}button{border:1px solid #dadce0;border-radius:6px;padding:8px 14px;background:#fff;font-weight:700;cursor:pointer}.primary{background:#1a73e8;color:#fff;border-color:#1a73e8}.warn{background:#fff7e6;color:#7a4b00}.status{font-size:12px;white-space:pre-wrap;margin-top:8px}.err{color:#b3261e}.ok{color:#137333}.small{font-size:11px;color:#80868b}</style></head><body>'+
     '<h2>未完了の作業を選ぶ</h2><div class="sub">続けたい作業を1件選んでください。Case番号ではなく、何をしていた案件かを中心に表示しています。整理候補は履歴を消さず、未完了一覧から外せます。</div><div id="root">'+fallbackHtml+'</div><div id="status" class="status"></div><script>'+
     'var enc='+JSON.stringify(enc)+';function dec(v){v=v.replace(/-/g,"+").replace(/_/g,"/");while(v.length%4)v+="=";var b=atob(v),s="";for(var i=0;i<b.length;i++)s+="%"+("00"+b.charCodeAt(i).toString(16)).slice(-2);return decodeURIComponent(s)}var items=JSON.parse(dec(enc));'+
-    'function e(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){if(c==="&")return "&amp;";if(c==="<")return "&lt;";if(c===">")return "&gt;";return "&quot;"})}function render(){var h="";items.forEach(function(x,i){h+="<div class=\\"item "+(x.cleanupCandidate?"recommend":"")+"\\"><div class=title>"+e(x.articleTitle||x.articleId||"記事")+" <span class=small>"+e(x.articleId||"")+"</span></div><div class=work>"+e(x.workSummary)+"</div><div class=meta><b>現在地：</b>"+e(x.currentLabel)+"<br><b>最終更新：</b>"+e(x.updatedAt||"ー")+"</div><div class=next><b>次にすること：</b>"+e(x.nextAction)+"</div>"+(x.cleanupCandidate?"<div class=cleanup><b>整理候補</b><br>"+e(x.cleanupReason)+"</div>":"")+"<div class=actions><button class=primary onclick=\\"resume("+i+",this)\\">この作業を再開</button>"+(x.workflowType==="PRECISION_MULTI_WRITER"||x.workflowType==="LEGACY_PRECISION_READONLY"?"":"<button class=warn onclick=\\"cancelWork("+i+",this)\\">取りやめる</button>")+""+(x.cleanupCandidate?"<button class=warn onclick=\\"cleanup("+i+",this)\\">この旧案件を整理</button>":"")+"</div><details class=small><summary>管理情報</summary>CaseID："+e(x.caseId)+"<br>状態："+e(x.state)+"</details></div>"});document.getElementById("root").innerHTML=h}'+
+    'function e(v){return String(v==null?"":v).replace(/[&<>"]/g,function(c){if(c==="&")return "&amp;";if(c==="<")return "&lt;";if(c===">")return "&gt;";return "&quot;"})}function render(){var h="";items.forEach(function(x,i){h+="<div class=\\"item "+(x.cleanupCandidate?"recommend":"")+"\\"><div class=title>"+e(x.articleTitle||x.articleId||"記事")+" <span class=small>"+e(x.articleId||"")+"</span></div><div class=work>"+e(x.workSummary)+"</div><div class=meta><b>現在地：</b>"+e(x.currentLabel)+"<br><b>最終更新：</b>"+e(x.updatedAt||"ー")+"</div><div class=next><b>次にすること：</b>"+e(x.nextAction)+"</div>"+(x.cleanupCandidate?"<div class=cleanup><b>整理候補</b><br>"+e(x.cleanupReason)+"</div>":"")+"<div class=actions><button class=primary onclick=\\"resume("+i+",this)\\">この作業を再開</button>"+(x.workflowType==="INFO_CHANGE"||x.workflowType==="PRECISION_MULTI_WRITER"||x.workflowType==="LEGACY_PRECISION_READONLY"?"":"<button class=warn onclick=\\"cancelWork("+i+",this)\\">取りやめる</button>")+""+(x.cleanupCandidate?"<button class=warn onclick=\\"cleanup("+i+",this)\\">この旧案件を整理</button>":"")+"</div><details class=small><summary>管理情報</summary>CaseID："+e(x.caseId)+"<br>状態："+e(x.state)+"</details></div>"});document.getElementById("root").innerHTML=h}'+
     'function resume(i,b){var x=items[i],s=document.getElementById("status"),old=b?b.textContent:"";if(x.workflowType==="LEGACY_PRECISION_READONLY"){if(b){b.disabled=true;b.textContent="確認画面を開いています…"}s.className="status";s.textContent="保存済みの追加課題を読み込んでいます。確認画面が開くまでお待ちください。";google.script.run.withSuccessHandler(function(r){if(b){b.disabled=false;b.textContent=old||"この作業を再開"}if(r&&r.ok){s.className="status ok";s.textContent="確認画面を開きました。別のダイアログをご確認ください。"}else{s.className="status err";s.textContent=r&&r.message?r.message:"確認画面を開けませんでした。"}}).withFailureHandler(function(er){if(b){b.disabled=false;b.textContent=old||"この作業を再開"}s.className="status err";s.textContent="確認画面を開けませんでした："+String(er&&er.message||er)}).sbmDoctorInspectLegacyAdditionalCasesFromMenu(x.caseId);return;}if(b){b.disabled=true;b.textContent="再開しています…"}s.className="status";s.textContent="選択した作業を準備しています。しばらくお待ちください…";google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){if(b){b.disabled=false;b.textContent=old||"この作業を再開"}s.className="status err";s.textContent=r&&r.message?r.message:"再開できませんでした。";return}google.script.host.close()}).withFailureHandler(function(er){if(b){b.disabled=false;b.textContent=old||"この作業を再開"}s.className="status err";s.textContent=er&&er.message?er.message:String(er)}).sbmResumeSelectedWorkflow(x.workflowType||"DOCTOR",x.workflowId||x.caseId,!!x.virtualFollowUp)}'+
     'function cancelWork(i,b){var x=items[i];if(!confirm("この作業を取りやめますか？\\n\\n"+x.workSummary+"\\n\\n未完了の作業一覧から除外します。記事・改善履歴・Doctor診断結果など、すでに登録済みのデータは削除しません。"))return;var s=document.getElementById("status"),old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="取りやめています…"}s.className="status";s.textContent="作業を取りやめています…";google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){if(b){b.disabled=false;b.textContent=old||"取りやめる"}s.className="status err";s.textContent=r&&r.message?r.message:"取りやめできませんでした。";return}s.className="status ok";s.textContent=r.message;items.splice(i,1);render()}).withFailureHandler(function(er){if(b){b.disabled=false;b.textContent=old||"取りやめる"}s.className="status err";s.textContent=er&&er.message?er.message:String(er)}).sbmCancelSelectedWorkflow(x.workflowType||"DOCTOR",x.workflowId||x.caseId)}'+
     'function cleanup(i,b){var x=items[i];if(!confirm("この旧案件を未完了一覧から整理しますか？\\n\\n"+x.workSummary+"\\n\\n履歴データは削除しません。"))return;var s=document.getElementById("status"),old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="整理しています…"}s.className="status";s.textContent="旧案件を整理しています…";google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){if(b){b.disabled=false;b.textContent=old||"この旧案件を整理"}s.className="status err";s.textContent=r&&r.message?r.message:"整理できませんでした。";return}s.className="status ok";s.textContent=r.message;items.splice(i,1);render()}).withFailureHandler(function(er){if(b){b.disabled=false;b.textContent=old||"この旧案件を整理"}s.className="status err";s.textContent=er&&er.message?er.message:String(er)}).sbmDoctorArchiveResumeCase(x.caseId)}render();</script></body></html>';
@@ -24048,6 +24056,7 @@ function sbmResumeUnfinishedWorkflowCore_(){
     sbmSerpResumeChooserItems_(wfIndex).forEach(function(x){resumeItems.push(x);});
     // v9.2.83: add multi-writer cases to the existing chooser, not a parallel resume menu.
     sbmDoctorMultiWriterResumeChooserItems_(wfIndex).forEach(function(x){resumeItems.push(x);});
+    if(sbmHasFullCapability_())sbmInfoChangeLegacyCandidates_().forEach(function(x){resumeItems.push({workflowType:'INFO_CHANGE',workflowId:x.requestId,articleId:x.articleId,articleTitle:x.title,workSummary:'記載サービス・広告の変更・更新',currentLabel:x.status==='WRITER_REQUEST_READY'?'Writer回答待ち':x.status==='WRITER_RESPONSE_SAVED'?'公開・完了登録待ち':x.status,nextAction:'保存済みの変更・更新案件を再開します。',cleanupCandidate:false});});
     resumeItems.sort(function(a,b){return Number(b.updatedTs||0)-Number(a.updatedTs||0);});
     profiler.lap('通常改善候補統合・ソート','',resumeItems.length,sbmSecondsSince_(tMergeCandidates)+'秒');
     var tFallbackScan=new Date();
@@ -27366,7 +27375,7 @@ function sbmOpenSelectedInfoUpdate(){
     '<label>参考URL（公式・報道・ニュース等、1行に1件）</label><textarea id="urls" rows="4" placeholder="https://..."></textarea>'+
     '<p class="note">受付を保存するとaDoctorへの依頼文を生成します。記事の修正・公開後に「変更・更新を完了」を押すと、新しいモニターが始まります。</p>'+
     '<div id="intakeActions"><button id="save" onclick="save()">受付を保存し、aDoctor依頼文を作成</button></div><div id="requestActions" style="display:none"><button id="showDoctorRequestBtn" onclick="loadSaved()">aDoctorへの依頼文を表示</button><button id="writerBtn" style="display:none" onclick="loadWorkflow()">aWriterへの依頼文を表示・コピー</button><button id="rediagnoseBtn" style="display:none" onclick="showRediagnosis()">追加資料を登録して再診</button></div>'+
-    '<div id="reviseActions" style="display:none;margin-top:10px"><button id="reviseIntakeBtn" onclick="reviseIntake()">受付内容を修正して依頼文を再生成</button></div><div id="result" role="status"></div><div id="rediagnosisInput" style="display:none"><label>追加の根拠（公式・報道・ニュース・利用者資料、URLや確認箇所）</label><textarea id="additionalEvidence" rows="5"></textarea><button id="rediagnoseSave" onclick="submitRediagnosis()">追加資料を保存して再診依頼文を作成</button></div><div id="requestTextArea" style="display:none;margin-top:12px"><label id="requestTextLabel">依頼文</label><textarea id="doctor" rows="12" readonly></textarea><button id="copyDoctor" style="display:none" onclick="copyDoctorRequest()">aDoctorへの依頼文をコピー</button><button id="copyWriter" style="display:none" onclick="copyWriterRequest()">aWriterへの依頼文をコピー</button></div><div id="doctorInput" style="display:none"><label>aDoctorの回答（全文貼り付け可・JSON自動抽出）</label><textarea id="doctorResponse" rows="8"></textarea><button id="registerDoctorBtn" onclick="registerDoctor()">aDoctorの回答を登録</button></div><div id="completionPreview" style="display:none;margin:12px 0"><button id="finishInfoChangeBtn" onclick="finishInfoChange()">記事の変更・更新を完了（公開済み）</button><pre id="completionPreviewResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div id="writerInput" style="display:none"><div style="margin:10px 0"><a href="'+e(c.articleUrl)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;border:1px solid #888;border-radius:3px;color:#222;text-decoration:none">この記事を開く</a></div><label>aWriter回答（全文貼り付け可）</label><textarea id="writerResponse" rows="9" placeholder="aWriterの回答全文、またはSIMS向けJSONを貼り付け"></textarea><button id="registerWriterBtn" onclick="registerWriter()">Writer回答を登録</button></div>'+
+    '<div id="reviseActions" style="display:none;margin-top:10px"><button id="reviseIntakeBtn" onclick="reviseIntake()">受付内容を修正して依頼文を再生成</button></div><div id="result" role="status"></div><div id="rediagnosisInput" style="display:none"><label>追加の根拠（公式・報道・ニュース・利用者資料、URLや確認箇所）</label><textarea id="additionalEvidence" rows="5"></textarea><button id="rediagnoseSave" onclick="submitRediagnosis()">追加資料を保存して再診依頼文を作成</button></div><div id="requestTextArea" style="display:none;margin-top:12px"><label id="requestTextLabel">依頼文</label><textarea id="doctor" rows="12" readonly></textarea><button id="copyDoctor" style="display:none" onclick="copyDoctorRequest()">aDoctorへの依頼文をコピー</button><button id="copyWriter" style="display:none" onclick="copyWriterRequest()">aWriterへの依頼文をコピー</button></div><div id="doctorInput" style="display:none"><label>aDoctorの回答（全文貼り付け可・JSON自動抽出）</label><textarea id="doctorResponse" rows="8"></textarea><button id="registerDoctorBtn" onclick="registerDoctor()">aDoctorの回答を登録</button></div><div id="completionPreview" style="display:none;margin:12px 0"><button id="finishInfoChangeBtn" onclick="finishInfoChange()">記事の変更・更新を完了（公開済み）</button><pre id="completionPreviewResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></div><div id="writerInput" style="display:none"><div style="margin:10px 0"><a href="'+e(c.articleUrl)+'" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:8px 14px;border:1px solid #888;border-radius:3px;color:#222;text-decoration:none">この記事を開く</a></div><label>aWriter回答（全文貼り付け可）</label><textarea id="writerResponse" rows="9" placeholder="aWriterの回答全文、またはSIMS向けJSONを貼り付け"></textarea><button id="registerWriterBtn" onclick="registerWriter()">Writer回答を登録</button><div id="writerRegisterStatus" role="status" aria-live="polite" style="white-space:pre-wrap;margin-top:8px"></div></div>'+
     '<div id="archiveStaleArea" style="display:none;margin-top:16px;padding:12px;border:1px solid #ddd"><p>この古い案件を続けない場合は、記録を保管して中止できます。改善履歴は変更しません。</p><button onclick="archiveStale()">この案件を中止して保管</button></div>'+
     '<div id="dialogFooter" style="margin-top:22px;padding-top:12px;border-top:1px solid #ddd;text-align:right"><button id="closeInfoUpdateBtn" onclick="google.script.host.close()">閉じる</button></div>'+
     '<script>var ctx='+JSON.stringify(c)+';'+
@@ -27387,7 +27396,7 @@ function sbmOpenSelectedInfoUpdate(){
     'function archiveStale(){if(!window.savedRequestId)return;if(!confirm("この案件を中止して保管しますか？\\n保存済みの受付・Doctor回答は残します。\\nこの操作では記事・改善履歴・モニターを変更しません。"))return;busyStart("案件を保管しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r||!r.ok){document.getElementById("result").textContent=r&&r.message||"中止できませんでした。";return;}document.getElementById("archiveStaleArea").style.display="none";document.getElementById("requestActions").style.display="none";document.getElementById("writerInput").style.display="none";document.getElementById("result").textContent=r.message;}).withFailureHandler(function(e){busyEnd();fail(e);}).sbmInfoChangeArchiveStale({articleId:ctx.articleId,requestId:window.savedRequestId});}'+
     'function loadWorkflow(){busyStart("依頼文を読み込んでいます…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r.ok){show(r);return;}window.savedRequestId=r.requestId;setStage(r);var a=document.getElementById("doctor");a.value=r.writerRequest||r.doctorRequest;a.style.display="block";document.getElementById("requestTextArea").style.display="block";document.getElementById("copyWriter").style.display=r.writerRequest?"inline-block":"none";document.getElementById("copyDoctor").style.display="none";document.getElementById("result").textContent="状態: "+r.status;}).withFailureHandler(function(e){busyEnd();fail(e);}).sbmInfoChangeGetWriterRequest(ctx.articleId);}'+
     'function finishInfoChange(){if(!window.savedRequestId)return;var b=document.getElementById("finishInfoChangeBtn");if(!confirm("記事を修正して公開しましたか？\\n完了登録すると改善履歴を作成し、モニターを開始します。"))return;busyStart("変更・更新を登録しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r||!r.ok){document.getElementById("completionPreviewResult").textContent=r&&r.message||"登録できませんでした";return;}b.style.display="none";document.getElementById("completionPreviewResult").textContent="登録完了：改善履歴 "+r.historyId+"\\n記事管理：モニター中\\n7・14・21・28日目に測定します。";document.getElementById("result").textContent="登録完了。次の案件を開始できます。";document.getElementById("requestActions").style.display="none";document.getElementById("intakeActions").style.display="none";document.getElementById("doctorInput").style.display="none";document.getElementById("writerInput").style.display="none";document.getElementById("rediagnosisInput").style.display="none";document.getElementById("copyDoctor").style.display="none";document.getElementById("copyWriter").style.display="none";document.getElementById("doctor").style.display="none";document.getElementById("requestTextArea").style.display="none";}).withFailureHandler(function(e){busyEnd();document.getElementById("completionPreviewResult").textContent=String(e&&e.message||e);}).sbmInfoChangeComplete({articleId:ctx.articleId,requestId:window.savedRequestId});}'+
-    'function previewCompletion(){var e=document.getElementById("completionPreviewResult");e.textContent="保存内容と改善履歴を確認しています…";busyStart("緊急改善の整合確認中…");google.script.run.withSuccessHandler(function(r){busyEnd();e.textContent=r&&r.ok?"判定: "+(r.ready?"完了登録の準備条件を確認":"要確認")+"\\n"+"記事: "+r.articleId+"\\n"+"現在の作業状態: "+r.workState+"\\n"+"既存の現役モニター: "+r.activeCycleCount+"件\\n"+"警告: "+(r.warnings||[]).join(" / ")+"\\n"+r.message:"確認不可: "+(r&&r.message||"不明なエラー");}).withFailureHandler(function(x){busyEnd();e.textContent="確認エラー: "+String(x&&x.message||x);}).sbmInfoChangeWriterCompletionAudit({requestId:window.savedRequestId,articleId:ctx.articleId});}function previewUatTransition(){var e=document.getElementById("completionPreviewResult");if(!window.savedRequestId){e.textContent="保存済み案件が見つかりません。";return;}busyStart("新モニター切替案を確認しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r||!r.ok){e.textContent="切替案を作成できません: "+String(r&&r.message||"不明なエラー");return;}var p=r.plan||{};e.textContent="【読み取り専用／書き込みなし】\\n記事: "+p.articleId+"\\n旧モニター終了対象: "+((p.previousCycleEnd||[]).length)+"件\\n新モニター: "+(p.newCycle&&p.newCycle.reason||"-")+"\\n測定日: "+((p.newCycle&&p.newCycle.measurementDays)||[]).join("・")+"日目\\n作業状態（予定）: "+(p.articleUpdate&&p.articleUpdate.value||"-")+"\\n非公開試験: "+(p.testMode?"はい":"いいえ")+"\\n"+r.message;}).withFailureHandler(function(x){busyEnd();e.textContent="切替案の取得エラー: "+String(x&&x.message||x);}).sbmInfoChangePreviewUatMonitorTransition({requestId:window.savedRequestId,articleId:ctx.articleId});}function registerWriter(){if(!window.savedRequestId){document.getElementById("result").textContent="依頼情報を読み込んでください。";return;}var value=document.getElementById("writerResponse").value;busyStart("Writer回答を保存しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r.ok){show(r);document.getElementById("result").scrollIntoView({block:"center",behavior:"smooth"});return;}document.getElementById("result").textContent=r.message;initializeStage();}).withFailureHandler(function(e){busyEnd();fail(e);document.getElementById("result").scrollIntoView({block:"center",behavior:"smooth"});}).sbmInfoChangeSaveWriterResponse({requestId:window.savedRequestId,articleId:ctx.articleId,writerResponse:value});}function registerDoctor(){if(!window.savedRequestId){document.getElementById("result").textContent="先に保存済み依頼文を表示してください。";return;}if(!confirm("Doctor回答を登録します。根拠不足の再診では前回回答を履歴に保管し、今回の回答を新しい診断として登録します。よろしいですか？"))return;busyStart("Doctor回答を登録しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r.ok){show(r);return;}document.getElementById("result").textContent=r.message||"Doctor回答を登録しました。";initializeStage();var a=document.getElementById("doctor");if(r.writerRequest){a.value=r.writerRequest;a.style.display="block";document.getElementById("requestTextArea").style.display="block";document.getElementById("copyWriter").style.display="inline-block";document.getElementById("copyDoctor").style.display="none";}else{a.style.display="none";document.getElementById("copyDoctor").style.display="none";}}).withFailureHandler(function(e){busyEnd();fail(e);}).sbmInfoChangeRegisterDoctorResponse({requestId:window.savedRequestId,articleId:ctx.articleId,doctorResponse:document.getElementById("doctorResponse").value});}'+
+    'function previewCompletion(){var e=document.getElementById("completionPreviewResult");e.textContent="保存内容と改善履歴を確認しています…";busyStart("緊急改善の整合確認中…");google.script.run.withSuccessHandler(function(r){busyEnd();e.textContent=r&&r.ok?"判定: "+(r.ready?"完了登録の準備条件を確認":"要確認")+"\\n"+"記事: "+r.articleId+"\\n"+"現在の作業状態: "+r.workState+"\\n"+"既存の現役モニター: "+r.activeCycleCount+"件\\n"+"警告: "+(r.warnings||[]).join(" / ")+"\\n"+r.message:"確認不可: "+(r&&r.message||"不明なエラー");}).withFailureHandler(function(x){busyEnd();e.textContent="確認エラー: "+String(x&&x.message||x);}).sbmInfoChangeWriterCompletionAudit({requestId:window.savedRequestId,articleId:ctx.articleId});}function previewUatTransition(){var e=document.getElementById("completionPreviewResult");if(!window.savedRequestId){e.textContent="保存済み案件が見つかりません。";return;}busyStart("新モニター切替案を確認しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r||!r.ok){e.textContent="切替案を作成できません: "+String(r&&r.message||"不明なエラー");return;}var p=r.plan||{};e.textContent="【読み取り専用／書き込みなし】\\n記事: "+p.articleId+"\\n旧モニター終了対象: "+((p.previousCycleEnd||[]).length)+"件\\n新モニター: "+(p.newCycle&&p.newCycle.reason||"-")+"\\n測定日: "+((p.newCycle&&p.newCycle.measurementDays)||[]).join("・")+"日目\\n作業状態（予定）: "+(p.articleUpdate&&p.articleUpdate.value||"-")+"\\n非公開試験: "+(p.testMode?"はい":"いいえ")+"\\n"+r.message;}).withFailureHandler(function(x){busyEnd();e.textContent="切替案の取得エラー: "+String(x&&x.message||x);}).sbmInfoChangePreviewUatMonitorTransition({requestId:window.savedRequestId,articleId:ctx.articleId});}function registerWriter(){var msg=document.getElementById("writerRegisterStatus");if(pending)return;if(!window.savedRequestId){msg.textContent="依頼情報を読み込んでください。";return;}var value=document.getElementById("writerResponse").value;msg.textContent="操作を受け付けました。Writer回答を保存しています…";busyStart("Writer回答を保存しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r||!r.ok){msg.textContent="登録できません: "+String(r&&r.message||"不明なエラー");return;}msg.textContent=r.message;document.getElementById("result").textContent=r.message;initializeStage();}).withFailureHandler(function(e){busyEnd();msg.textContent="登録エラー: "+String(e&&e.message||e);}).sbmInfoChangeSaveWriterResponse({requestId:window.savedRequestId,articleId:ctx.articleId,writerResponse:value});}function registerDoctor(){if(!window.savedRequestId){document.getElementById("result").textContent="先に保存済み依頼文を表示してください。";return;}if(!confirm("Doctor回答を登録します。根拠不足の再診では前回回答を履歴に保管し、今回の回答を新しい診断として登録します。よろしいですか？"))return;busyStart("Doctor回答を登録しています…");google.script.run.withSuccessHandler(function(r){busyEnd();if(!r.ok){show(r);return;}document.getElementById("result").textContent=r.message||"Doctor回答を登録しました。";initializeStage();var a=document.getElementById("doctor");if(r.writerRequest){a.value=r.writerRequest;a.style.display="block";document.getElementById("requestTextArea").style.display="block";document.getElementById("copyWriter").style.display="inline-block";document.getElementById("copyDoctor").style.display="none";}else{a.style.display="none";document.getElementById("copyDoctor").style.display="none";}}).withFailureHandler(function(e){busyEnd();fail(e);}).sbmInfoChangeRegisterDoctorResponse({requestId:window.savedRequestId,articleId:ctx.articleId,doctorResponse:document.getElementById("doctorResponse").value});}'+
     'initializeStage();</script></body></html>';
   sbmShowThemedModalDialog_(HtmlService.createHtmlOutput(html).setWidth(720).setHeight(800),'記載サービス・広告の変更・更新');
 }
@@ -27572,6 +27581,7 @@ function sbmInfoChangeWriterText_(r){
       allowed_scope:allowed,blocked_scope:blocked,
       instructions:['Doctor診断と一次情報を照合し、必要な箇所だけ修正する',
         '変更前・変更後・変更理由・根拠URLを報告する',
+        '削除処置は action: DELETE_SECTION と after: 空文字を明示する。通常修正の after は必須とする',
         '取得本文がない場合は推測で修正せず要確認として報告する',
         '記事公開・Manager登録・旧モニター終了は行わない'],
       doctor_result:diagnosis},
@@ -27715,7 +27725,11 @@ function sbmInfoChangeValidateWriterChanges_(d){
     var id=sbmInfoChangeNormalizeChangeNumber_(rawId);
     var target=String(change&&change.target||'').trim();
     var after=String(change&&change.after||'').trim();
-    var isDelete=String(change&&change.action||'').trim().toUpperCase()==='DELETE_SECTION';
+    var action=String(change&&change.action||'').trim().toUpperCase();
+    var reason=String(change&&change.reason||'').trim();
+    // Legacy Writer output: explicit empty after, existing before and affirmative deletion rationale.
+    var legacyDelete=!action&&change&&change.after===''&&String(change.before||'').trim()&&/を削除(?:[。．、,\s]|$)/.test(reason)&&!/削除(?:しない|せず|不要|予定|検討|できない)|未削除/.test(reason);
+    var isDelete=action==='DELETE_SECTION'||legacyDelete;
     if(!id||!target||(!after&&!isDelete)){
       var missing=[];
       if(!id)missing.push('変更番号（change_no / change_id）');
@@ -27824,6 +27838,17 @@ function sbmInfoChangeCompletionPreflight(payload){
 }
 
 /* v9 Phase 5: read-only history-cycle impact inspection. No writes to sheets or Properties. */
+function sbmInfoChangeLegacyKey953_(h){
+  return JSON.stringify(['ArticleID','記事URL','改善日','記事タイトル','改善概要','改善経路','改善計画JSON'].map(function(k){return String(h[k]||'');}));
+}
+function sbmInfoChangeOldRows953_(rows,record,ids,legacyKeys,newId){
+  var out=[];
+  function belongs(h){return String(h['ArticleID']||'').trim()===record.articleId&&!!h['記事URL']&&sbmUrlEquals_(h['記事URL'],record.articleUrl);}
+  (ids||[]).forEach(function(id){if(!id||id===newId)throw new Error('旧履歴IDが不正です。');var found=rows.filter(function(h){return String(h['改善履歴ID']||'')===id;});if(found.length!==1||!belongs(found[0]))throw new Error('旧履歴を一意に特定できません: '+id);out.push(found[0]);});
+  (legacyKeys||[]).forEach(function(key){var found=rows.filter(function(h){return !String(h['改善履歴ID']||'').trim()&&belongs(h)&&sbmInfoChangeLegacyKey953_(h)===key&&['ACTIVE','REVIEW_REQUIRED','INTERRUPTED_INFO_UPDATE'].indexOf(sbmMonitoringLifecycleFromHistory_(h))>=0;});if(found.length!==1)throw new Error('IDなし旧履歴を一意に特定できません。');out.push(found[0]);});
+  out.forEach(function(h){if(!h._rowNumber)throw new Error('旧履歴の行番号がありません。');if(['ACTIVE','REVIEW_REQUIRED','INTERRUPTED_INFO_UPDATE'].indexOf(sbmMonitoringLifecycleFromHistory_(h))<0)throw new Error('旧履歴の状態が変更されています。');});
+  return out;
+}
 function sbmInfoChangeCycleAudit(payload){
   try{
     if(!sbmLicenseRequireForProcessing_())return {ok:false,message:'ライセンス認証が必要です。'};
@@ -27847,7 +27872,7 @@ function sbmInfoChangeCycleAudit(payload){
     });
     if(conflicts.length)throw new Error('記事IDと記事URLが矛盾する改善履歴があります: '+conflicts.join(', '));
     matches=matches.map(function(h){
-      return {historyId:String(h['改善履歴ID']||''),articleId:String(h['ArticleID']||''),
+      return {legacyKey:sbmInfoChangeLegacyKey953_(h),strictMatch:String(h['ArticleID']||'').trim()===r.articleId&&!!h['記事URL']&&sbmUrlEquals_(h['記事URL'],r.articleUrl),historyId:String(h['改善履歴ID']||''),articleId:String(h['ArticleID']||''),
         improvementDate:String(h['改善日']||''),lifecycle:sbmMonitoringLifecycleFromHistory_(h),
         finalOutcome:String(h['最終判定']||''),route:String(h['改善経路']||''),
         monitoringStatus:String(h['モニター状態']||''),measurement1:String(h['1回目測定日時']||''),
@@ -27856,15 +27881,17 @@ function sbmInfoChangeCycleAudit(payload){
     });
     var active=matches.filter(function(x){return x.lifecycle==='ACTIVE'||x.lifecycle==='REVIEW_REQUIRED';});
     var duplicateIds={},hasDuplicate=false;
-    matches.forEach(function(x){if(!x.historyId||duplicateIds[x.historyId])hasDuplicate=true;duplicateIds[x.historyId]=true;});
+    matches.forEach(function(x){if(x.historyId&&duplicateIds[x.historyId])hasDuplicate=true;if(x.historyId)duplicateIds[x.historyId]=true;});
     var warnings=[];
     if(active.length>1)warnings.push('同一記事に現役・再診待ちサイクルが複数あります。自動終了は危険です。');
     if(hasDuplicate)warnings.push('改善履歴IDが欠落または重複しています。');
     if(active.length===0&&String(c.workState||'').indexOf('モニター')>=0)warnings.push('記事はモニター中ですが、対応する現役改善履歴がありません。');
-    if(active.length>0&&String(c.workState||'').indexOf('モニター')<0)warnings.push('現役改善履歴がありますが記事の作業状態がモニター中ではありません。');
+    var legacy=active.filter(function(x){return !x.historyId;});
+    try{sbmInfoChangeOldRows953_(history,r,active.filter(function(x){return !!x.historyId;}).map(function(x){return x.historyId;}),legacy.map(function(x){return x.legacyKey;}),'');}catch(e){warnings.push(String(e.message||e));}
+    if(active.length>0&&String(c.workState||'').indexOf('モニター')<0&&!(active.length===1&&legacy.length===1&&String(c.workState||'').indexOf('完了')>=0))warnings.push('現役改善履歴がありますが記事の作業状態がモニター中ではありません。');
     return {ok:true,mode:'READ_ONLY',requestId:r.requestId,articleId:r.articleId,
       articleUrl:r.articleUrl,workState:String(c.workState||''),historyCount:matches.length,
-      activeCycleCount:active.length,activeHistoryIds:active.map(function(x){return x.historyId;}),
+      activeCycleCount:active.length,activeHistoryIds:active.filter(function(x){return !!x.historyId;}).map(function(x){return x.historyId;}),legacyKeys:legacy.map(function(x){return x.legacyKey;}),
       history:matches,warnings:warnings,
       safeToAutoClose:false,
       message:'影響範囲の調査のみ完了。公開・作業状態・改善履歴・改善率には一切変更していません。'};
@@ -27894,6 +27921,7 @@ function sbmInfoChangeRateImpactPreview(payload){
     var audit=sbmInfoChangeCycleAudit(payload);
     if(!audit.ok)return audit;
     if(audit.warnings.length)return {ok:false,message:'改善サイクルの不整合があるため試算を中止しました。',warnings:audit.warnings};
+    if((audit.legacyKeys||[]).length)throw new Error('IDなし旧履歴の改善率試算は対象外です。');
     var ids=audit.activeHistoryIds;
     var rows=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[];
     // Phase 8 safety gate: never mark a different article's cycle as interrupted.
@@ -28298,8 +28326,8 @@ function sbmInfoChangeComplete(payload){
     if(r.status!=='WRITER_RESPONSE_SAVED'&&r.status!=='COMPLETING')throw new Error('Writer回答登録が完了していません。');
     var isRetry=r.status==='COMPLETING';
     if(!isRetry){var pre=sbmInfoChangeWriterCompletionAudit(payload);
-      if(!pre.ok||!pre.ready)throw new Error(pre.message||'Writer回答・履歴の整合確認に失敗しました。');}
-    var audit=isRetry?{ok:true,activeHistoryIds:r.oldActiveHistoryIds||[],warnings:[]}:sbmInfoChangeCycleAudit(payload);
+      if(!pre.ok||!pre.ready)throw new Error((pre.warnings||[]).join(' / ')||pre.message||'Writer回答・履歴の整合確認に失敗しました。');}
+    var audit=isRetry?{ok:true,activeHistoryIds:r.oldActiveHistoryIds||[],legacyKeys:r.oldLegacyKeys||[],warnings:[]}:sbmInfoChangeCycleAudit(payload);
     if(!audit.ok||(audit.warnings||[]).length)throw new Error('既存のモニターに不整合があります。');
     var db=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.ARTICLE_DB);
     var dh=sbmHeaderMap_(db),ds=sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB)||[];
@@ -28310,10 +28338,13 @@ function sbmInfoChangeComplete(payload){
     var hh=sbmHeaderMap_(hs),rows=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[];
     var existing=rows.filter(function(x){try{var p=JSON.parse(String(x['改善計画JSON']||'{}'));return p.source_request_id===r.requestId;}catch(e){return false;}});
     if(existing.length>1)throw new Error('同じ依頼の改善履歴が複数あります。');
+    if(existing.length&&(!isRetry||String(existing[0]['ArticleID']||'')!==r.articleId||!sbmUrlEquals_(existing[0]['記事URL'],r.articleUrl)))throw new Error('既存登録と案件が一致しません。');
     var id=existing.length?String(existing[0]['改善履歴ID']||''):'';
     if(!id){id=isRetry?r.completionHistoryId:sbmNextImprovementHistoryIdFast_();if(!id)throw new Error('改善履歴IDを発行できません。');}
+    var old=sbmInfoChangeOldRows953_(rows,r,audit.activeHistoryIds,audit.legacyKeys,id);
+    if(!existing.length&&rows.some(function(h){return String(h['改善履歴ID']||'')===id;}))throw new Error('新規改善履歴IDが重複しています: '+id);
     // Persist transaction intent before the first sheet write; retry locates the same history.
-    if(r.status!=='COMPLETING'){r.status='COMPLETING';r.completionHistoryId=id;r.oldActiveHistoryIds=audit.activeHistoryIds.slice();r.completionStartedAt=new Date().toISOString();props.setProperty(key,JSON.stringify(r));}
+    if(r.status!=='COMPLETING'){r.status='COMPLETING';r.completionHistoryId=id;r.oldActiveHistoryIds=audit.activeHistoryIds.slice();r.oldLegacyKeys=(audit.legacyKeys||[]).slice();r.completionStartedAt=new Date().toISOString();props.setProperty(key,JSON.stringify(r));}
     else if(r.completionHistoryId!==id)throw new Error('再開時の履歴IDが一致しません。');
     var now=sbmNowText_();
     if(!existing.length){
@@ -28326,7 +28357,7 @@ function sbmInfoChangeComplete(payload){
       hs.getRange(hs.getLastRow()+1,1,1,SBM_HISTORY_HEADERS_V2.length).setValues([sbmHistoryNewRowValues_(rec)]);
     }
     // End prior monitoring without discarding measured values. Safe on retry.
-    var old=rows.filter(function(x){return audit.activeHistoryIds.indexOf(String(x['改善履歴ID']||''))>=0&&String(x['改善履歴ID']||'')!==id;});
+    
     old.forEach(function(x){var rn=x._rowNumber;if(!rn)throw new Error('旧履歴の行番号が取得できません。');
       if(hh['モニター状態'])hs.getRange(rn,hh['モニター状態']).setValue('INTERRUPTED_INFO_UPDATE');
       if(hh['状態'])hs.getRange(rn,hh['状態']).setValue('緊急改善による途中終了');

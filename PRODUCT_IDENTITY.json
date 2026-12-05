@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.5.1",
-  "release_status": "RELEASED",
-  "notes": "通常改善の利用者確認・追加診断・再依頼ダイアログの共通非同期処理に回転マークを追加。質問と理由を分離し、質問コピーと公開確認の配置を改善。登録ロジック変更なし。運用試験終了・正式リリース承認（運営者申告、2026-12-02）。",
-  "version": "9.5.1",
+  "current_version": "9.5.3",
+  "release_status": "UAT_CANDIDATE",
+  "notes": "記載サービス変更の完了登録で旧形式の履歴ID空欄に対応。記事ID・URL・履歴情報・状態で終了対象を限定し、阻止理由を表示。ローカル照合試験合格、GAS実機未確認。",
+  "version": "9.5.3",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.5.1",
-  "development_baseline": "9.5.0"
+  "starter_display_version": "9.5.3",
+  "development_baseline": "9.5.2"
 }
