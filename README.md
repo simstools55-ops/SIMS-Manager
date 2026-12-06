@@ -1,18 +1,18 @@
 # SIMS Manager
 
-> **Current product:** SIMS Manager v9.5.3
+> **Current product:** SIMS Manager v9.6.3
 > **Version policy:** `vX.Y.Z` (major.minor.patch)  
 > **Shared Editorial Knowledge:** v3.5.0
 
 ## Current release
 
-- Product Version: `9.5.3`
+- Product Version: `9.6.3`
 - Shared Version: `3.5.0`
 - Repository Type: `Product`
-- Release type: `DISTRIBUTION_CANDIDATE`
+- Release type: `RELEASED`
 - Edition model: Unified runtime license
 
-> Current release: SIMS Manager Product v9.5.3
+> Current release: SIMS Manager Product v9.6.3
 
 ## v6.5.20 — 記事固有の改善指示を画面とaWriterで共通化
 
@@ -215,4 +215,6 @@ Product 5.3.1では、Writer依頼文のサイト情報を `SiteID / SiteName / 
 
 選択した1記事について、独立製品SIMS Article Doctor向けの診断依頼JSONを手動生成できます。日次処理や記事ランクには接続していません。
 
-v9.5.3: 記載サービス変更の完了登録で旧形式の履歴ID空欄に対応。記事ID・URL・履歴情報・状態で終了対象を限定し、阻止理由を表示。ローカル照合試験合格、GAS実機未確認。
+v9.5.3を基準とする実用配布版。A000003の完了登録・新モニター登録・旧履歴保持・未完了一覧からの除外を利用者が実環境で確認済み。機能変更なし。
+
+正式配布版のコードを収録しています。Google Sheets配布テンプレートへの同期と初回セットアップ確認は別途必要です。同期済みと確認できるまでは利用者向けテンプレートの公開・差し替えを行わないでください。

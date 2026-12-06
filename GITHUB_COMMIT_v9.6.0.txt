@@ -1,0 +1,1 @@
+release: promote SIMS Manager v9.5.3 to v9.6.0 production release

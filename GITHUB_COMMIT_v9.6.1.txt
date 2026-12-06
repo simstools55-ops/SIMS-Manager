@@ -1,0 +1,1 @@
+fix(doctor): restore USER treatment confirmation and monitoring handoff in v9.6.1

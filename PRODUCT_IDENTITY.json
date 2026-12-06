@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.5.3",
-  "release_status": "UAT_CANDIDATE",
-  "notes": "記載サービス変更の完了登録で旧形式の履歴ID空欄に対応。記事ID・URL・履歴情報・状態で終了対象を限定し、阻止理由を表示。ローカル照合試験合格、GAS実機未確認。",
-  "version": "9.5.3",
+  "current_version": "9.6.3",
+  "release_status": "RELEASED",
+  "notes": "Full operational UAT passed; distribution template sync and other edition live retests pending",
+  "version": "9.6.3",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.5.3",
-  "development_baseline": "9.5.2"
+  "starter_display_version": "9.6.3",
+  "development_baseline": "9.6.2"
 }

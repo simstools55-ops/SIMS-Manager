@@ -1,3 +1,5 @@
+> Historical development record for v9.3.105; not the current release status. See RELEASE_NOTES_v9.6.1.md.
+
 # M6 integration status — 2026-11-22
 
 Base: SIMS_Manager_v9_3_105_M6_Handoff_Preview_UAT_Candidate.zip.

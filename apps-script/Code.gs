@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.5.3
- * Release summary: Info-change Writer deletion validation, inline feedback and resume integration.
- * Full release history: see CHANGELOG.md and RELEASE_NOTES_v9.5.3.md.
+ * Current version: 9.6.3
+ * Release summary: v9.6.3 guarded monitoring reconciliation, Tokyo date handling, native Home charts and detailed feedback preservation.
+ * Base: v9.6.2 Update; v9.6.3 release candidate.
  */
 
-const SBM_VERSION = '9.5.3';
+const SBM_VERSION = '9.6.3';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -352,6 +352,7 @@ function sbmOpenDailyUpdateDialog() {
 
 /** 旧版: 日次処理ダイアログ表示後の軽量事前確認。Settingsは1回だけ読みます。 */
 function sbmGetDailyDialogPreflight() {
+  var tz963=sbmV963TimeZoneStatus_(); if(!tz963.ok)return {ok:false,message:tz963.message};
   var totalStarted = Date.now();
   // ダイアログ表示後に認証し、未認証では実行ボタンを有効にしない。
   var licenseStarted = Date.now();
@@ -392,6 +393,7 @@ function sbmRunDailyUpdateFromDialog() {
 
 /** STEP 1: Search Consoleデータを取得し、非表示の作業シートへ保存します。 */
 function sbmRunDailyFetchStageFromDialog() {
+  sbmV963RequireTimeZone_();
   // preflightはUI上の制御。サーバー側の実行入口でも必ず認証する。
   var license = sbmLicenseRc4Check_(false);
   if (!license || !license.ok) throw new Error(String(license&&license.message||'ライセンス認証が必要です。'));
@@ -484,6 +486,7 @@ function sbmRunDailyFetchStageFromDialog() {
 
 /** STEP 2: 保存済みデータを分析し、記事DB・記事ランク・改善候補・今日の改善を更新します。 */
 function sbmRunDailyAnalysisStageFromDialog() {
+  sbmV963RequireTimeZone_();
   var lock = LockService.getDocumentLock();
   if (!lock.tryLock(3000)) throw new Error('別の処理が実行中です。しばらく待ってから再度お試しください。');
   var started = new Date();
@@ -695,6 +698,7 @@ function sbmRunArticleDbInitialBatchFromDialog() {
 
 /** STEP 3: 改善の推移を更新し、全工程成功後に日次処理を完了確定します。 */
 function sbmRunDailyFinalizeStageFromDialog() {
+  sbmV963RequireTimeZone_();
   var lock = LockService.getDocumentLock();
   if (!lock.tryLock(3000)) throw new Error('前の処理がまだ終了していません。画面を閉じてもサーバー側の処理が続く場合があります。数分待ってから再実行してください。');
   var started = new Date();
@@ -917,6 +921,7 @@ function sbmDailyUpdateContinuationTrigger() {
 }
 
 function sbmContinueDailyUpdate_() {
+  sbmV963RequireTimeZone_();
   var lock = LockService.getDocumentLock();
   if (!lock.tryLock(5000)) return {ok:true,continuing:true,message:'別の実行が処理を継続しています。'};
   var started = new Date();
@@ -2445,6 +2450,7 @@ function sbmDailyUpdateManual() {
  * 途中位置・完了状態はSettingsへ保存し、次回は続きから再開します。
  */
 function sbmSetupArticleDbContinueManual() {
+  sbmV963RequireTimeZone_();
   if (!sbmIsSetupComplete_() || sbmGetSetting_('ConnectionStatus','') !== 'OK') {
     return sbmAlert_('記事DB初期構築はまだできません', 'STEP1〜STEP3を完了してください。');
   }
@@ -2540,6 +2546,7 @@ function sbmBuildArticleDbOnePass_(silent) {
 }
 
 function sbmSetupArticleInfoContinueManual() {
+  sbmV963RequireTimeZone_();
   if (String(sbmGetSetting_('ArticleDbUrlBuildComplete','NO')) !== 'YES') {
     return sbmAlert_('記事情報補完はまだ開始できません','先にSTEP4の記事URL収集を最後まで完了してください。');
   }
@@ -2776,6 +2783,7 @@ function sbmShowArticleDbSetupStatus() {
  * ここではタイトル取得・改善分析・改善ブリーフ作成は行いません。
  */
 function sbmCollectPageDataToArticleDbManual(silent) {
+  sbmV963RequireTimeZone_();
   silent = silent === true;
   if (!sbmIsSetupComplete_() || sbmGetSetting_('ConnectionStatus','') !== 'OK') {
     return sbmAlert_('記事管理を更新できません', 'STEP1〜STEP3を完了してから実行してください。');
@@ -6353,9 +6361,10 @@ function sbmRefreshHomeManual() {
   // 利用者が明示的にHome集計を更新するための軽量経路。
   // GSC取得や日次処理は行わず、記事管理・改善の推移・改善履歴からSnapshotを再構築する。
   sbmHomeImageTraceV947_('manual.begin');
+  PropertiesService.getDocumentProperties().deleteProperty('SBM_HOME_PIE_SIGNATURE_V963B');
   sbmInvalidateHomeSnapshot_();
   try{sbmRefreshHome_({applyTheme:false,reportChartError:true});}
-  catch(e){sbmAlert_('Home画面の更新エラー','Homeの更新処理でエラーが発生しました。\n詳細：'+String(e));return;}
+  catch(e){console.log('SBM_V963_HOME_ERROR '+String(e));sbmHomeImageTraceV947_('manual.error');sbmAlert_('Home画面の更新エラー','Homeの更新処理でエラーが発生しました。\n詳細：'+String(e));return;}
   sbmHomeImageTraceV947_('manual.afterRefresh');
   var ss=SpreadsheetApp.getActiveSpreadsheet();
   var sh=ss.getSheetByName(SBM_SHEETS.HOME);
@@ -8117,7 +8126,7 @@ function sbmUpsertEffectRowForHistory_(historyId,articleId,articleUrl){
   // v9.3.71: 旧履歴のACTIVE判定だけでは復旧しない。記事管理の作業状態が正本。
   if(String(a['作業状態']||'').indexOf('モニター中')<0)return {ok:false,skipped:true,message:'現在モニター中ではないため推移に復旧しません。'};
   var sh=sbmGetOrCreateSheet_(SBM_SHEETS.EFFECT);sbmEnsureHeaders_(sh,SBM_EFFECT_HEADERS_V2);
-  var hm=sbmHeaderMap_(sh),start=sbmParseDate_(h['改善日'])||new Date(),due=new Date(start.getTime());due.setDate(due.getDate()+7);due.setHours(0,0,0,0);
+  var hm=sbmHeaderMap_(sh),start=sbmParseDate_(h['改善日'])||new Date(),due=sbmTokyoWeeklyDue_(start,1);
   var beforeClicks=sbmNumber_(h['改善前クリック'])||0,beforeImp=sbmNumber_(h['改善前表示回数'])||0,beforeCtr=sbmNormalizeCtrNumber_(h['改善前CTR']),beforePos=sbmNumber_(h['改善前順位'])||0;
   var currentClicks=sbmNumber_(a['クリック数'])||0,currentImp=sbmNumber_(a['表示回数'])||0,currentCtr=sbmNormalizeCtrNumber_(a['CTR']),currentPos=sbmNumber_(a['掲載順位'])||0;
   var values=[false,start,0,due,'0週／4週',sbmCleanDataListText_(h['記事タイトル']||a['記事タイトル']||a['H1タイトル']||'',a['記事URL']||articleUrl),h['ArticleID']||articleId,h['改善経路']||'Starter改善ナビ',beforeClicks,currentClicks,beforeImp,currentImp,'測定待ち',h['記事URL']||articleUrl,h['改善概要']||'Starter改善ナビに基づく記事改善を公開',h['変更箇所']||'本文',currentClicks-beforeClicks,currentImp-beforeImp,beforeCtr,currentCtr,currentCtr-beforeCtr,beforePos,currentPos,beforePos-currentPos,h['期待CTR効果']||'',h['期待クリック効果']||'','★★★☆☆ 測定待ち','次回測定日まで経過を観察します。','改善登録直後です。7日目の測定まで数値変化を観察します。','', 'モニター中',historyId];
@@ -8529,7 +8538,7 @@ function sbmAnalyzeImprovementFeedback(raw) {
     data.article_id = String(article['ArticleID'] || data.article_id || '');
     data.article_url = String(article['記事URL'] || data.article_url || '');
     data.article_title_before = String(article['記事タイトル'] || '');
-    var changed = sbmFeedbackChangedLabels_(data.changes);
+    var changed = sbmFeedbackChangedLabels_(data.changes,data.public_ok_changes);
     var reviewDate = sbmDateAfterDaysText_(data.recommended_review_days);
     var preview = '対象記事：' + (article['記事タイトル'] || data.article_url) + '\n' +
       'ArticleID：' + (data.article_id || 'なし') + '\n' +
@@ -8724,7 +8733,7 @@ function sbmRegisterImprovementFeedback(data, options) {
     function set(name,val){var c=headers.indexOf(name);if(c>=0 && val!==undefined && val!==null && val!=='') row[c]=val;}
     var before = {clicks:sbmNumber_(get('クリック数'))||0,impressions:sbmNumber_(get('表示回数'))||0,ctr:sbmNormalizeCtrNumber_(get('CTR')),position:sbmNumber_(get('掲載順位'))||0,title:String(get('記事タイトル')||''),seo_title:String(get('SEOタイトル')||''),description:String(get('メタディスクリプション')||''),main_query:String(get('メインクエリ')||'')};
     var nv=data.new_values||{};
-    if(data.changes.article_title) set('記事タイトル',nv.article_title);
+    if(data.changes.article_title){set('記事タイトル',nv.article_title);set('H1タイトル',nv.article_title);}
     if(data.changes.seo_title) set('SEOタイトル',nv.seo_title);
     if(data.changes.description) set('メタディスクリプション',nv.description);
     if(nv.main_query) set('メインクエリ',nv.main_query);
@@ -8819,8 +8828,13 @@ function sbmFindArticleDbByIdentity_(articleId,url) {
 }
 
 
-function sbmFeedbackChangedLabels_(changes) {
+function sbmFeedbackChangedLabels_(changes, publicChanges) {
   var labels={article_title:'記事タイトル',seo_title:'SEOタイトル',description:'メタディスクリプション',introduction:'導入文',headings:'見出し',faq:'FAQ',internal_links:'内部リンク',body:'本文',images:'画像'};
+  if(Array.isArray(publicChanges)){
+    var detailed=[];
+    publicChanges.forEach(function(item){if(!item||typeof item!=='object')return;var target=item.target||item.type||item.field||item.section||'';var keys=Array.isArray(target)?target:[target];var label=String(item.component_label||'').trim();if(!label)label=keys.map(function(t){return /[:：]/.test(String(t))?String(t):labels[sbmFeedbackChangeKey_(t)]||String(t);}).filter(Boolean).join(' / ');if(label)detailed.push(label);});
+    if(detailed.length)return detailed;
+  }
   return Object.keys(labels).filter(function(k){return changes&&changes[k];}).map(function(k){return labels[k];});
 }
 
@@ -8852,7 +8866,7 @@ function sbmAppendLegacyImprovementLog_(data,row,before) {
   }
   var title=String(row[SBM_HEADERS.ARTICLE_DB.indexOf('記事タイトル')]||before.title);
   var query=String(row[SBM_HEADERS.ARTICLE_DB.indexOf('メインクエリ')]||data.new_values.main_query||'');
-  var changed=sbmFeedbackChangedLabels_(data.changes).join('、');
+  var changed=sbmFeedbackChangedLabels_(data.changes,data.public_ok_changes).join('、');
   sh.appendRow([data.completed_at,title,data.article_url,query,data.summary,changed,data.estimated_minutes,data.warnings.join(' / '),sbmDateAfterDaysText_(data.recommended_review_days),'','モニター中',before.ctr,before.position,before.clicks,before.impressions]);
 }
 
@@ -9104,11 +9118,11 @@ function sbmExtractWriterVersion_(obj) {
 }
 
 function sbmFeedbackChangeKey_(target) {
-  var key = String(target || '').trim().toLowerCase().replace(/[\s\-]+/g, '_');
+  var key = String(target || '').trim().split(/[:：]/)[0].trim().toLowerCase().replace(/[\s\-]+/g, '_');
   var aliases = {
-    article_title:'article_title', title:'article_title', post_title:'article_title',
-    seo_title:'seo_title', seo:'seo_title',
-    description:'description', meta_description:'description', meta:'description',
+    article_title:'article_title', title:'article_title', post_title:'article_title', h1:'article_title', h1_title:'article_title', '記事タイトル':'article_title', 'h1タイトル':'article_title',
+    seo_title:'seo_title', seo:'seo_title', 'seoタイトル':'seo_title',
+    description:'description', meta_description:'description', meta:'description', 'メタディスクリプション':'description',
     introduction:'introduction', intro:'introduction', lead:'introduction',
     heading:'headings', headings:'headings', outline:'headings',
     faq:'faq',
@@ -9178,7 +9192,7 @@ function sbmApplyChangeDetailsToNewValues_(newValues, details) {
   (details || []).forEach(function(detail){
     if (!detail || !detail.after) return;
     (detail.targets || []).forEach(function(key){
-      if (key === 'article_title' && !newValues.article_title && !newValues.title) newValues.article_title = detail.after;
+      if (key === 'article_title' && !newValues.article_title && !newValues.title && !newValues.h1 && !newValues.h1_title) newValues.article_title = detail.after;
       if (key === 'seo_title' && !newValues.seo_title) newValues.seo_title = detail.after;
       if (key === 'description' && !newValues.description && !newValues.meta_description) newValues.description = detail.after;
     });
@@ -9209,7 +9223,8 @@ function sbmNormalizeImprovementFeedback_(raw) {
     throw new Error('改善結果登録に必要な publication_result.public_ok_changes または changes がありません。');
   }
 
-  var primaryChanges = hasPublicOkChanges ? publicationResult.public_ok_changes : obj.changes;
+  var normalizedInput = !hasPublicOkChanges && Array.isArray(obj.change_details) && obj.publication_result_source && obj.public_ok_changes && typeof obj.public_ok_changes === 'object';
+  var primaryChanges = hasPublicOkChanges ? publicationResult.public_ok_changes : (normalizedInput ? obj.public_ok_changes : obj.changes);
   var normalizedResult = sbmNormalizeFeedbackChanges_(primaryChanges, obj.change_flags);
   var normalizedChanges = normalizedResult.flags;
   var changeDetails = normalizedResult.details;
@@ -9222,14 +9237,14 @@ function sbmNormalizeImprovementFeedback_(raw) {
   if (!isFinite(minutes) || minutes < 0) minutes = 0;
   var warnings = Array.isArray(obj.warnings) ? obj.warnings.map(String) : [];
   var completedAt = String(obj.completed_at || obj.completedAt || sbmDateText_(new Date()));
-  var userDecisionChanges = Object.prototype.hasOwnProperty.call(publicationResult, 'user_decision_changes') ? publicationResult.user_decision_changes : [];
-  var changeSummary = Object.prototype.hasOwnProperty.call(publicationResult, 'change_summary') ? publicationResult.change_summary : '';
+  var userDecisionChanges = Object.prototype.hasOwnProperty.call(publicationResult, 'user_decision_changes') ? publicationResult.user_decision_changes : (normalizedInput ? obj.user_decision_changes || [] : []);
+  var changeSummary = Object.prototype.hasOwnProperty.call(publicationResult, 'change_summary') ? publicationResult.change_summary : (normalizedInput ? obj.change_summary || '' : '');
   function flexibleText(value) {
     if (value === undefined || value === null) return '';
     if (typeof value === 'string') return value.trim();
     try { return JSON.stringify(value); } catch (e) { return String(value); }
   }
-  var summaryText = String(obj.summary || '').trim() || flexibleText(changeSummary) || '改善内容の登録';
+  var summaryText = String(obj.summary || '').trim() || flexibleText(changeSummary) || changeDetails.filter(function(x){return x.reason;}).map(function(x){return x.reason;}).join(' / ') || '改善内容の登録';
 
   return {
     format: format,
@@ -9242,14 +9257,14 @@ function sbmNormalizeImprovementFeedback_(raw) {
     ai_name: String(obj.ai_name || obj.ai || obj.model || (obj.writer && obj.writer.name) || ''),
     changes: normalizedChanges,
     change_details: changeDetails,
-    publication_result_source: hasPublicOkChanges ? 'v4.2' : 'legacy',
+    publication_result_source: hasPublicOkChanges ? 'v4.2' : (normalizedInput ? obj.publication_result_source : 'legacy'),
     public_ok_changes: primaryChanges,
     user_decision_changes: userDecisionChanges,
     change_summary: changeSummary,
     new_values: {
-      article_title: String(nv.article_title || nv.title || ''),
-      seo_title: String(nv.seo_title || ''),
-      description: String(nv.description || nv.meta_description || ''),
+      article_title: String(nv.article_title || nv.h1 || nv.h1_title || nv.title || ''),
+      seo_title: String(nv.seo_title || nv.seoTitle || ''),
+      description: String(nv.description || nv.meta_description || nv.metaDescription || ''),
       main_query: String(nv.main_query || '')
     },
     improvement_type: String(obj.improvement_type || 'normal'),
@@ -9318,6 +9333,15 @@ function sbmMonitoringLifecycleFromHistory_(h){
     return 'REVIEW_REQUIRED';
   }
   return 'ACTIVE';
+}
+
+// v9.6.2: display lifecycle separately from historical measurement outcomes.
+function sbmHistoryLifecycleDisplay_(h){
+  h=h||{};
+  var life=sbmMonitoringLifecycleFromHistory_(h);
+  if(life==='SUPERSEDED')return '後続改善へ移行済み';
+  if(life==='INTERRUPTED_INFO_UPDATE')return '情報更新により観察終了';
+  return h['最終判定']||h['状態']||'測定待ち';
 }
 
 function sbmNormalizeMonitoringLifecycle_(){
@@ -9570,7 +9594,7 @@ function sbmAppendImprovementHistory_(data,row,before,options) {
     sbmLog_('AppendImprovementHistory','Error','ArticleID and article URL are both missing. History registration was stopped.');
     throw new Error('改善履歴を登録できません。ArticleIDまたは記事URLが必要です。');
   }
-  var sh=sbmGetOrCreateSheet_(SBM_SHEETS.FEEDBACK_HISTORY), changed=sbmFeedbackChangedLabels_(data.changes).join('、');
+  var sh=sbmGetOrCreateSheet_(SBM_SHEETS.FEEDBACK_HISTORY), changed=sbmFeedbackChangedLabels_(data.changes,data.public_ok_changes).join('、');
   sbmHistoryAssertCanonicalV9125_(sh);
   var historyId = sbmNextImprovementHistoryIdFast_();
   var articleTitle=String(row[SBM_HEADERS.ARTICLE_DB.indexOf('記事タイトル')]||data.new_values.article_title||before.title);
@@ -9698,14 +9722,16 @@ function sbmHistoryMeasurementState_(h) {
   return {count:count,target:target,latestDate:latestDate,latestJudgment:latestJudgment,complete:count>=target,extra:extra};
 }
 
+function sbmTokyoWeeklyDue_(base,week){
+  var j=new Date(base.getTime()+9*3600000);
+  return sbmDateFromCanonicalParts_(j.getUTCFullYear(),j.getUTCMonth()+1,j.getUTCDate()+Number(week)*7,9,0,0,0);
+}
 function sbmNextWeeklyDueDate_(historyRow) {
   var state=sbmHistoryMeasurementState_(historyRow);
   if(state.complete)return null;
-  var improveDate=sbmParseDate_(historyRow['改善日'])||new Date();
-  var due=new Date(improveDate.getTime());
-  due.setDate(due.getDate()+((state.count+1)*7));
-  due.setHours(9,0,0,0);
-  return due;
+  var improveDate=sbmParseDate_(historyRow['改善日']);
+  if(!improveDate)return null;
+  return sbmTokyoWeeklyDue_(improveDate,state.count+1);
 }
 
 
@@ -9942,7 +9968,7 @@ function sbmOpenSelectedArticleHistory(){
       measurements+='<div class="sbm-week"><b>'+i+'週目：</b>'+(measured?e(sbmHistoryDateTimeText_(dt))+' / '+e(judge||'未判定'):'測定待ち（予定：'+e(plannedText)+'）')+'</div>';
     }
     sbmHistoryExtraMeasurements_(r).forEach(function(x){measurements+='<div class="sbm-week"><b>'+Number(x.count||0)+'回目：</b>'+e(x.measured_at||x.date||'未測定')+' / '+e(x.judgment||'未判定')+'</div>';});
-    return '<div class="sbm-card"><div class="sbm-card-head"><b>'+e(sbmHistoryDateTimeText_(r['改善日']))+'</b><span class="sbm-badge">'+e(r['最終判定']||r['状態']||'測定待ち')+'</span></div>'
+    return '<div class="sbm-card"><div class="sbm-card-head"><b>'+e(sbmHistoryDateTimeText_(r['改善日']))+'</b><span class="sbm-badge">'+e(sbmHistoryLifecycleDisplay_(r))+'</span></div>'
       +'<div class="sbm-row"><span class="sbm-label">改善経路：</span>'+e(r['改善経路']||'通常改善')+'</div>'
       +'<div class="sbm-row"><span class="sbm-label">使用AI：</span>'+e(r['使用AI']||'未記録')+'</div>'
       +'<div class="sbm-row"><span class="sbm-label">変更箇所：</span>'+e(r['変更箇所']||'ー')+'</div>'
@@ -10219,7 +10245,7 @@ function sbmOpenSelectedHistoryArticleAll(){
   if(!rows.length)return sbmAlert_('改善履歴','履歴がありません。');
   var e=sbmEscapeHtml_,cards=rows.slice().reverse().map(function(r){
     var measurements='';for(var i=1;i<=4;i++){var dt=r[i+'回目測定日時'],j=String(r[i+'週']||'').trim(),measured=!!dt|| (!!j&&j!=='未測定'&&j!=='未判定'&&j!=='測定待ち'),planned=sbmWeeklyPlannedDate_(r,i),plannedText=planned?Utilities.formatDate(planned,SBM_DEFAULTS.TIMEZONE,'yyyy/M/d'):'日付不明';measurements+='<div class="sbm-week"><b>'+i+'週目：</b>'+(measured?e(sbmHistoryDateTimeText_(dt))+' / '+e(j||'未判定'):'測定待ち（予定：'+e(plannedText)+'）')+'</div>';}
-    return '<div class="sbm-card"><div class="sbm-card-head"><b>'+e(sbmHistoryDateTimeText_(r['改善日']))+'</b><span class="sbm-badge">'+e(r['最終判定']||r['状態']||'測定待ち')+'</span></div><div class="sbm-row"><span class="sbm-label">改善経路：</span>'+e(r['改善経路']||'通常改善')+'</div><div class="sbm-row"><span class="sbm-label">変更箇所：</span>'+e(r['変更箇所']||'ー')+'</div><div class="sbm-box">'+e(r['改善概要']||'ー')+'</div><div class="sbm-weeks">'+measurements+'</div></div>';
+    return '<div class="sbm-card"><div class="sbm-card-head"><b>'+e(sbmHistoryDateTimeText_(r['改善日']))+'</b><span class="sbm-badge">'+e(sbmHistoryLifecycleDisplay_(r))+'</span></div><div class="sbm-row"><span class="sbm-label">改善経路：</span>'+e(r['改善経路']||'通常改善')+'</div><div class="sbm-row"><span class="sbm-label">変更箇所：</span>'+e(r['変更箇所']||'ー')+'</div><div class="sbm-box">'+e(r['改善概要']||'ー')+'</div><div class="sbm-weeks">'+measurements+'</div></div>';
   }).join('');
   var head=sbmHistoryDialogArticleHeaderHtml_(o['記事タイトル'],id,url,'','').replace('__TITLE__','記事の全改善履歴');
   var html='<!doctype html><html><head><base target="_top">'+sbmHistoryDialogCss_()+'</head><body>'+head+'<div class="sbm-section"><div class="sbm-section-title">改善履歴 '+rows.length+'件</div>'+cards+'</div>'+sbmHistoryDialogCloseHtml_()+'</body></html>';
@@ -13148,6 +13174,7 @@ function sbmEffectApplyShortMetricHeaders_(sh){
 }
 
 function sbmOpenEffectiveness(){
+  sbmV963RequireTimeZone_();
   // [EffectViewPerf] 一時診断コードを撤去。旧版までに確定した軽量表示経路は維持する。
   sbmMigrateEffectSheetName_();
   var ss=SpreadsheetApp.getActiveSpreadsheet(),sh=ss.getSheetByName(SBM_SHEETS.EFFECT);
@@ -14053,9 +14080,7 @@ function sbmUnifiedHistoryMetricCard_(name, before, current, formatter) {
 function sbmWeeklyPlannedDate_(o, week) {
   var base = sbmParseDate_(o && o['改善日']);
   if (!base) return null;
-  var due = new Date(base.getTime());
-  due.setDate(due.getDate() + (Number(week) * 7));
-  return due;
+  return sbmTokyoWeeklyDue_(base,week);
 }
 
 function sbmWeeklyHistoryHtml_(o) {
@@ -14179,11 +14204,11 @@ function sbmHistoryDetailHtmlV2_(o) {
     + '<div class="subsection"><h4>3-2. 4週間の効果測定</h4>'+weeklyHtml+'</div>'
     + '<div class="subsection"><h4>3-3. 最終判定</h4>'+finalHtml+'</div>';
 
-  var head=sbmHistoryDialogArticleHeaderHtml_(o['記事タイトル'],o['ArticleID'],o['記事URL'],o['改善経路'],o['最終判定']||o['状態']).replace('__TITLE__','改善履歴の詳細');
+  var head=sbmHistoryDialogArticleHeaderHtml_(o['記事タイトル'],o['ArticleID'],o['記事URL'],o['改善経路'],sbmHistoryLifecycleDisplay_(o)).replace('__TITLE__','改善履歴の詳細');
   return '<!doctype html><html><head><base target="_top">'+css+'</head><body>'+head
     + '<div class="meta"><div class="field"><span class="label">改善履歴ID：</span>'+e(sbmHistoryDisplayValue_(o['改善履歴ID']))+'</div>'
     + '<div class="field"><span class="label">改善日時：</span>'+e(sbmHistoryDateTimeText_(o['改善日']))+'</div>'
-    + '<div class="field"><span class="label">改善経路：</span>'+e(sbmHistoryDisplayValue_(o['改善経路']))+'　<span class="label">状態：</span>'+e(sbmHistoryDisplayValue_(o['最終判定']||o['状態']))+'</div></div>'
+    + '<div class="field"><span class="label">改善経路：</span>'+e(sbmHistoryDisplayValue_(o['改善経路']))+'　<span class="label">状態：</span>'+e(sbmHistoryDisplayValue_(sbmHistoryLifecycleDisplay_(o)))+'</div></div>'
     + '<div class="section"><h3>1. 登録時の改善計画</h3>'+planHtml+'</div>'
     + '<div class="section"><h3>2. 公開した改善内容</h3>'+resultHtml+'</div>'
     + '<div class="section"><h3>3. 改善の推移</h3>'+effectHtml+'</div>'
@@ -14520,20 +14545,8 @@ function sbmParseDate_(value) {
 }
 
 function sbmEnsureSpreadsheetTimeZoneV6137_(){
-  var ss=SpreadsheetApp.getActiveSpreadsheet();
-  if(!ss)return {changed:false,from:'',to:sbmCanonicalTimeZone_()};
-  var expected=sbmCanonicalTimeZone_();
-  var current='';
-  try{current=String(ss.getSpreadsheetTimeZone()||'');}catch(eGet){}
-  if(current===expected)return {changed:false,from:current,to:expected};
-  try{
-    ss.setSpreadsheetTimeZone(expected);
-    try{sbmLog_('SpreadsheetTimeZoneV6137','Info','from='+current+', to='+expected);}catch(ignoreLog){}
-    return {changed:true,from:current,to:expected};
-  }catch(eSet){
-    try{sbmLog_('SpreadsheetTimeZoneV6137','Warning',String(eSet));}catch(ignoreLog2){}
-    return {changed:false,from:current,to:expected,error:String(eSet)};
-  }
+  var status=sbmV963RequireTimeZone_();
+  return {changed:false,from:status.spreadsheetTimeZone,to:status.expected};
 }
 
 function sbmHistoryCompletedAtDateV6137_(jsonText){
@@ -16650,10 +16663,12 @@ function sbmFinishSetupAndOpenHomeV9378() {
 }
 
 function sbmStartInitialSetup() {
+  sbmV963RequireTimeZone_();
   sbmShowRelease1SetupStep_(1);
 }
 
 function sbmShowRelease1SetupStep_(step) {
+  sbmV963RequireTimeZone_();
   step = Number(step || 1);
   if (step < 1) step = 1;
   if (step > 6) step = 6;
@@ -16784,6 +16799,7 @@ function sbmShowRelease1SetupStep_(step) {
 }
 
 function sbmExecuteRelease1SetupStep(step, payload) {
+  sbmV963RequireTimeZone_();
   step=Number(step||0);
   payload=payload||{};
   var started=new Date();
@@ -18778,7 +18794,7 @@ function sbmDoctorApplyExtendedMonitoringToSelectedEffect_(effectSheet,effectRow
 
   // Case側に履歴IDが既にあった場合でも、選択中の表示行だけは最新サイクルへ切り替える。
   var startDate=sbmParseDate_(linkedHistory&&linkedHistory['改善日'])||new Date();
-  var nextDue=new Date(startDate.getTime());nextDue.setDate(nextDue.getDate()+7);nextDue.setHours(0,0,0,0);
+  var nextDue=sbmTokyoWeeklyDue_(startDate,1);
   var baselineClicks=sbmNumber_(linkedHistory&&linkedHistory['改善前クリック']);if(!isFinite(baselineClicks))baselineClicks=sbmNumber_(rec['現在クリック'])||0;
   var baselineImp=sbmNumber_(linkedHistory&&linkedHistory['改善前表示回数']);if(!isFinite(baselineImp))baselineImp=sbmNumber_(rec['現在表示回数'])||0;
   var baselineCtr=sbmNormalizeCtrNumber_(linkedHistory&&linkedHistory['改善前CTR']);if(!isFinite(baselineCtr))baselineCtr=sbmNormalizeCtrNumber_(rec['現在CTR'])||0;
@@ -18842,6 +18858,7 @@ function sbmDoctorMonitoringReviewDays_(doctor,n){
   doctor=doctor||{};n=n||{};
   var candidates=[
     doctor.next_review&&doctor.next_review.review_after_days,
+    sbmDoctorUserTreatmentMonitor_(doctor)&&doctor.reexamination&&doctor.reexamination.review_after_days,
     doctor.review_schedule&&doctor.review_schedule.review_after_days,
     doctor.review_schedule&&doctor.review_schedule.next_review_after_days,
     doctor.presentation&&doctor.presentation.review_after_days
@@ -19476,7 +19493,7 @@ function sbmDoctorBuildCopyDialogHtml_(payload, jsonText, resumeState) {
     '<section id="confirmationSection" class="step hidden"><h3>④ 確認結果をSIMSへ返す</h3><div id="confirmationInstruction" class="hint"></div><div id="confirmationChoices"></div>' +
     '<div class="hint">Search Consoleなどに表示された内容を、そのまま貼り付けても構いません。判断に迷う場合は「どれに当てはまるか分からない」を選び、表示内容を貼り付けてください。</div>' +
     '<textarea id="confirmationRaw" placeholder="確認画面の表示内容・メモを貼り付けます（任意。判断に迷う場合は推奨）"></textarea><div id="confirmationStatus" class="status"></div>' +
-    '<div class="actions"><button id="confirmationRegisterButton" class="primary" onclick="registerConfirmation()">確認結果を登録して再診依頼を作る</button></div></section>' +
+    '<div class="actions"><button id="confirmationRegisterButton" class="primary" onclick="registerConfirmation()">確認・処置結果を登録</button></div></section>' +
     '<section id="followUpSection" class="step hidden"><h3>⑤ aDoctorへ再診を依頼する</h3><div class="hint">確認結果をEvidenceとして追加した再診依頼です。下のJSONをすべてコピーし、aDoctorへ貼り付けてください。</div>' +
     '<textarea id="followUpRequest" readonly></textarea><div id="followUpStatus" class="status ok"></div><div class="actions"><button class="primary" onclick="copyArea(\'followUpRequest\',\'followUpStatus\',\'aDoctor再診依頼JSONをコピーしました。aDoctorへ貼り付けてください。\')">aDoctor再診依頼JSONをコピー</button></div></section>' +
     '<section id="followUpResultSection" class="step hidden"><h3>⑥ Doctorの再診結果をSIMSへ返す</h3><div class="hint">Doctorの再診回答を最初から最後まで、そのまま貼り付けてください。SIMSが回答内のJSONを自動抽出し、aWriter・再確認・経過観察など次の工程へ自動分岐します。</div>' +
@@ -19509,7 +19526,7 @@ function sbmDoctorBuildCopyDialogHtml_(payload, jsonText, resumeState) {
     'function registerResult(){const result=document.getElementById("doctorResult").value.trim();const st=document.getElementById("registerStatus");if(!result){st.className="status error";st.textContent="aDoctorの回答全文、または診断結果JSONを貼り付けてください。";return}const b=document.getElementById("registerButton");const originalText=b.textContent;b.disabled=true;b.classList.add("busy");b.textContent="処理中…";st.className="status";st.textContent="aDoctor診断結果を登録しています。しばらくお待ちください…";' +
     'google.script.run.withSuccessHandler(function(r){b.disabled=false;b.classList.remove("busy");b.textContent=originalText;if(!r||!r.ok){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。";return}st.className="status ok";st.textContent=r.message||"診断結果を登録しました。";progress(4);document.getElementById("writerSection").classList.add("hidden");document.getElementById("mergeSection").classList.add("hidden");document.getElementById("confirmationSection").classList.add("hidden");document.getElementById("followUpSection").classList.add("hidden");const sec=document.getElementById("nextSection");sec.classList.remove("hidden");document.getElementById("nextTitle").textContent=r.nextTitle||"次の処置";document.getElementById("nextMessage").textContent=r.nextMessage||"";const ta=document.getElementById("nextRequest");ta.value=r.nextRequest||"";const cb=document.getElementById("copyNextButton");if(r.nextRequest){ta.classList.remove("hidden");cb.classList.remove("hidden")}else{ta.classList.add("hidden");cb.classList.add("hidden")}var rb=document.getElementById("restoreCompleteButton");if(rb)rb.classList.toggle("hidden",r.route!=="RESTORE");window.sbmRestoreData=r.route==="RESTORE"?r:null;showArticleOpen(r.route==="WRITER"||r.route==="MERGE");if(r.route==="WRITER"){document.getElementById("writerSection").classList.remove("hidden")}if(r.route==="MERGE"){document.getElementById("mergeSection").classList.remove("hidden")}if(r.route==="USER_CONFIRMATION"&&r.confirmation){progress(3);showConfirmation(r.confirmation)}if(r.route==="WRITER"){progress(4);scrollNextAction("writerSection","writerRegisterButton")}else if(r.route==="MERGE"){progress(4);scrollNextAction("mergeSection","mergeRegisterButton")}else if(r.route==="ADDITIONAL_DIAGNOSIS"){document.getElementById("followUpRequest").value=r.followUpRequest||r.nextRequest||"";activeRequestText=r.followUpRequest||r.nextRequest||activeRequestText;document.getElementById("followUpSection").classList.remove("hidden");document.getElementById("followUpResultSection").classList.remove("hidden");progress(3);scrollNextAction("followUpResultSection","followUpResultButton")}else if(r.route!=="USER_CONFIRMATION"){scrollNextAction("nextSection","copyNextButton")}}).withFailureHandler(function(e){b.disabled=false;b.classList.remove("busy");b.textContent=originalText;st.className="status error";st.textContent=e&&e.message?e.message:String(e)}).sbmDoctorRegisterResultWithCheckpoint(activeRequestText,result)}' +
     'let activeConfirmationCaseId="";function showConfirmation(c){activeConfirmationCaseId=c.case_id||"";const sec=document.getElementById("confirmationSection");sec.classList.remove("hidden");document.getElementById("confirmationInstruction").textContent=c.instruction||"確認事項を取得できません。";const box=document.getElementById("confirmationChoices");box.innerHTML="";(c.choices||[]).forEach(function(x){const label=document.createElement("label");label.className="choice";const radio=document.createElement("input");radio.type="radio";radio.name="confirmationChoice";radio.value=x.code;radio.checked=false;label.appendChild(radio);label.appendChild(document.createTextNode(" "+x.label));box.appendChild(label)});const b=document.getElementById("confirmationRegisterButton");b.disabled=!c.canSubmit;b.title=c.canSubmit?"":"具体的な確認事項がないため登録できません";scrollNextAction("confirmationSection",c.canSubmit?"confirmationRegisterButton":null)}' +
-    'function registerConfirmation(){const picked=document.querySelector("input[name=confirmationChoice]:checked");const raw=document.getElementById("confirmationRaw").value.trim();const st=document.getElementById("confirmationStatus");if(!picked){st.className="status error";st.textContent="確認結果を1つ選んでください。";return}const b=document.getElementById("confirmationRegisterButton");b.disabled=true;st.className="status";st.textContent="確認結果を保存し、Doctor再診依頼を作成しています…";google.script.run.withSuccessHandler(function(r){b.disabled=false;if(!r||!r.ok){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。";return}st.className="status ok";st.textContent=r.message||"確認結果を登録しました。";document.getElementById("followUpRequest").value=r.followUpRequest||"";activeRequestText=r.followUpRequest||activeRequestText;progress(3);const sec=document.getElementById("followUpSection");sec.classList.remove("hidden");document.getElementById("followUpResultSection").classList.remove("hidden");scrollNextAction("followUpResultSection","followUpResultButton")}).withFailureHandler(function(e){b.disabled=false;st.className="status error";st.textContent=e&&e.message?e.message:String(e)}).sbmDoctorRegisterUserConfirmationAndBuildFollowUp(activeConfirmationCaseId,picked.value,raw)}' +
+    'function registerConfirmation(){const picked=document.querySelector("input[name=confirmationChoice]:checked");const raw=document.getElementById("confirmationRaw").value.trim();const st=document.getElementById("confirmationStatus");if(!picked){st.className="status error";st.textContent="確認結果を1つ選んでください。";return}const b=document.getElementById("confirmationRegisterButton");b.disabled=true;st.className="status";st.textContent="確認結果を保存しています…";google.script.run.withSuccessHandler(function(r){b.disabled=false;if(!r||!r.ok){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。";return}st.className="status ok";st.textContent=r.message||"確認結果を登録しました。";if(r.route==="MONITOR"){b.disabled=true;progress(4);return}document.getElementById("followUpRequest").value=r.followUpRequest||"";activeRequestText=r.followUpRequest||activeRequestText;progress(3);const sec=document.getElementById("followUpSection");sec.classList.remove("hidden");document.getElementById("followUpResultSection").classList.remove("hidden");scrollNextAction("followUpResultSection","followUpResultButton")}).withFailureHandler(function(e){b.disabled=false;st.className="status error";st.textContent=e&&e.message?e.message:String(e)}).sbmDoctorRegisterUserConfirmationAndBuildFollowUp(activeConfirmationCaseId,picked.value,raw)}' +
     'function registerFollowUpResult(){const result=document.getElementById("followUpResult").value.trim();const st=document.getElementById("followUpResultStatus");if(!result){st.className="status error";st.textContent="Doctorの再診回答全文、または診断結果JSONを貼り付けてください。";return}const b=document.getElementById("followUpResultButton");b.disabled=true;st.className="status";st.textContent="再診結果を確認し、次の工程を判定しています…";google.script.run.withSuccessHandler(function(r){b.disabled=false;if(!r||!r.ok){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。";return}st.className="status ok";st.textContent=r.message||"再診結果を登録しました。";document.getElementById("writerSection").classList.add("hidden");document.getElementById("mergeSection").classList.add("hidden");document.getElementById("confirmationSection").classList.add("hidden");const sec=document.getElementById("nextSection");sec.classList.remove("hidden");document.getElementById("nextTitle").textContent=r.nextTitle||"次の処置";document.getElementById("nextMessage").textContent=r.nextMessage||"";const ta=document.getElementById("nextRequest");ta.value=r.nextRequest||"";const cb=document.getElementById("copyNextButton");if(r.nextRequest){ta.classList.remove("hidden");cb.classList.remove("hidden")}else{ta.classList.add("hidden");cb.classList.add("hidden")}var rb=document.getElementById("restoreCompleteButton");if(rb)rb.classList.toggle("hidden",r.route!=="RESTORE");window.sbmRestoreData=r.route==="RESTORE"?r:null;showArticleOpen(r.route==="WRITER"||r.route==="MERGE");if(r.route==="WRITER"){document.getElementById("writerSection").classList.remove("hidden");progress(4);scrollNextAction("writerSection","writerRegisterButton")}else if(r.route==="MERGE"){document.getElementById("mergeSection").classList.remove("hidden");progress(4);scrollNextAction("mergeSection","mergeRegisterButton")}else if(r.route==="USER_CONFIRMATION"&&r.confirmation){showConfirmation(r.confirmation);progress(3)}else{progress(4);scrollNextAction("nextSection","copyNextButton")}}).withFailureHandler(function(e){b.disabled=false;st.className="status error";st.textContent=e&&e.message?e.message:String(e)}).sbmDoctorRegisterResultWithCheckpoint(activeRequestText,result)}' +
     'let writerRegisterPending=false,writerRegisterTimer=null,writerRegisterAttempt=0;' +
     'function sbmWriterRegisterUnlock(message){const b=document.getElementById("writerRegisterButton"),st=document.getElementById("writerStatus");writerRegisterPending=false;if(writerRegisterTimer){clearTimeout(writerRegisterTimer);writerRegisterTimer=null}if(b){b.disabled=false;b.textContent="aWriterの改善結果を登録"}if(message&&st){st.className="status error";st.textContent=message}}' +
@@ -22675,6 +22692,14 @@ function sbmDoctorVerifyCloseMonitoring_(caseId,articleId,articleUrl,historyId){
   return {ok:errors.length===0,errors:errors.filter(function(v,i,a){return a.indexOf(v)===i;})};
 }
 
+function sbmDoctorUserTreatmentActions_(doctor){
+  var actions=doctor&&doctor.treatment_plan&&doctor.treatment_plan.actions;
+  return (Array.isArray(actions)?actions:[]).filter(function(a){return a&&typeof a==='object'&&String(a.owner||'').trim().toUpperCase()==='USER'&&typeof a.action==='string'&&a.action.trim();});
+}
+function sbmDoctorUserTreatmentMonitor_(doctor){
+  var h=doctor&&doctor.workflow_handoff||{};
+  return sbmDoctorUserTreatmentActions_(doctor).length>0&&String(h.next_action||'').toUpperCase()==='USER_CONFIRMATION'&&String(h.handoff_mode||'').toUpperCase()==='RETURN_TO_SBM_FOR_MONITORING';
+}
 function sbmDoctorUserConfirmationSpec_(doctor,n){
   var req=doctor&&doctor.user_confirmation_request||doctor&&doctor.confirmation_request||{};
   var handoff=doctor&&doctor.workflow_handoff||{};
@@ -22688,6 +22713,9 @@ function sbmDoctorUserConfirmationSpec_(doctor,n){
   }
   var singularItem=String(handoff.user_confirmation_item||'').trim();
   if(!handoffItems.length&&singularItem)handoffItems=[{item:singularItem}];
+  var userActions=sbmDoctorUserTreatmentActions_(doctor);
+  var treatmentItems=userActions.length>0&&(!handoffItems.length||sbmDoctorUserTreatmentMonitor_(doctor));
+  if(treatmentItems)handoffItems=handoffItems.concat(userActions.map(function(a){return {item:a.action.trim()+(a.target_url?'（対象：'+a.target_url+'）':'')+(a.timing?'（時期：'+a.timing+'）':''),branches:a.branches};}));
   var action=String(req.action_for_sbm||req.action||'').trim();
   var reason=String(req.reason||'').trim();
   var target=String(req.target_url||doctor&&doctor.article_url||'').trim();
@@ -22740,12 +22768,23 @@ function sbmDoctorUserConfirmationSpec_(doctor,n){
     ];
     instruction='【SBMの判断】\n'+String(doctor&&doctor.presentation&&doctor.presentation.summary||doctor&&doctor.diagnosis&&doctor.diagnosis.summary||'診断結果に従って記事を維持します。')+'\n\n【利用者にお願いする確認】\n'+String(structured.item)+'\n\n【確認結果に応じた処置】\n■ 正常な場合\n'+String(structured.if_normal||'経過観察')+'\n\n■ 問題がある場合\n'+String(structured.if_abnormal||'検査結果を記録して再診')+'\n\n【変更しない項目】\n本文・タイトル・URLはこの確認のために変更しません。';
   }
+  if(treatmentItems){
+    instruction=handoffItems.map(function(x,i){
+      var lines=[(i+1)+'. '+String(x.item||'')],b=x.branches;
+      if(b&&typeof b==='object'&&!Array.isArray(b))Object.keys(b).forEach(function(k){
+        if(typeof b[k]==='string'&&b[k].trim())lines.push('   ・'+(k==='INDEXED'?'登録済みの場合':k==='NOT_INDEXED'?'未登録の場合':k)+'：'+b[k]);
+      });
+      ['if_redirects','if_displays','if_toko_travel','if_xsrv','if_not_indexed','if_normal','if_abnormal'].forEach(function(k){if(x[k])lines.push('   ・'+k+'：'+String(x[k]));});
+      return lines.join('\n');
+    }).join('\n');
+    choices=[{code:'CONFIRMATION_ALL_OK',label:'指定された確認・処置をすべて完了した'},{code:'CONFIRMATION_ACTION_REQUIRED',label:'未完了・対応が必要'},{code:'OTHER_OR_UNCLEAR',label:'確認・処置できない'}];
+  }
   // 確認事項が不明な場合に汎用の「問題なし」を登録させない。
   var explicit=[String(req.instruction||''),String(req.description||''),String(req.question||''),action,reason].filter(Boolean).join('\n');
   var actionable=!!(handoffItems.length||isUrlInspection||explicit.trim());
   if(!handoffItems.length&&!isUrlInspection&&actionable)instruction='aDoctorの確認指示：\n'+explicit;
   if(!actionable){instruction='aDoctorの具体的な確認事項を取得できません。判断を登録せず、診断原文を確認してください。aWriter処置済みの場合は下の登録欄を利用できます。';choices=[];}
-  return {case_id:n.caseId,type:handoffItems.length?'WORKFLOW_HANDOFF_CONFIRMATION':(isUrlInspection?'SEARCH_CONSOLE_URL_INSPECTION':String(req.type||'USER_CONFIRMATION')),summary:actionable?'SBMが処置方針を決定済みです。自動取得できないURL検査結果のみ入力してください。':'aDoctorの回答から具体的な確認事項を特定できませんでした。確認結果を推測して登録せず、診断原文を確認してください。',instruction:instruction,choices:choices,canSubmit:actionable,doctor_request:req,confirmation_items:handoffItems};
+  return {case_id:n.caseId,type:handoffItems.length?'WORKFLOW_HANDOFF_CONFIRMATION':(isUrlInspection?'SEARCH_CONSOLE_URL_INSPECTION':String(req.type||'USER_CONFIRMATION')),summary:actionable?(treatmentItems?'aDoctor指定の確認・処置を実施し、結果を登録してください。':'SBMが処置方針を決定済みです。自動取得できないURL検査結果のみ入力してください。'):'aDoctorの回答から具体的な確認事項を特定できませんでした。確認結果を推測して登録せず、診断原文を確認してください。',instruction:instruction,choices:choices,canSubmit:actionable,doctor_request:req,confirmation_items:handoffItems};
 }
 
 function sbmDoctorConfirmationLabel_(code){
@@ -22809,21 +22848,24 @@ function sbmDoctorRegisterUserConfirmationAndBuildFollowUp(caseId,resultCode,raw
       String(doctor.post_improvement_decision&&doctor.post_improvement_decision.decision||'').toUpperCase()==='KEEP'&&
       ((String(plan.strategy||'').toUpperCase()==='WAIT'&&String(plan.treatment||'').toUpperCase()==='OBSERVE')||(String(plan.strategy||'').toUpperCase()==='LIGHT_FIX'&&String(plan.treatment||'').toUpperCase()==='INDEX_ACTION'&&!!(doctor.follow_up&&doctor.follow_up.previous_case_id)&&/臨時再診は不要/.test(String(uc.loop_guard_note||''))))&&
       String(doctor.diagnosis&&doctor.diagnosis.intervention_level||'').toUpperCase()==='NONE';
+    var userMonitor=sbmDoctorUserTreatmentMonitor_(doctor)&&!n.writerReady&&!n.mergeReady&&!n.restore&&!n.additionalDiagnosis;
+    if(userMonitor&&resultCode!=='CONFIRMATION_ALL_OK')return {ok:false,message:'指定された確認・処置が未完了です。確認待ちのまま再開してください。'};
     if(isKeepUrlInspection&&resultCode==='OTHER_OR_UNCLEAR')return {ok:false,message:'URL検査が未実施です。確認待ちのまま保存せずに閉じてください。'};
-    if(isKeepUrlInspection&&resultCode==='INDEX_AND_CANONICAL_OK'){
+    if((!userMonitor&&isKeepUrlInspection&&resultCode==='INDEX_AND_CANONICAL_OK')||(userMonitor&&sbmDoctorUserConfirmationSpec_(doctor,n).choices.some(function(c){return c.code===resultCode;}))){
       if(String(rec.hm['状態コード']?rec.values[rec.hm['状態コード']-1]:'')!=='USER_ACTION_REQUIRED')throw new Error('確認待ち状態が変更されています。再度開き直してください。');
       if(String(doctor.case_id||'')!==caseId||String(doctor.article_id||'')!==String(rec.values[rec.hm['記事ID']-1]||''))throw new Error('診断結果のCaseIDまたは記事IDが一致しません。');
       var articleId=String(rec.values[rec.hm['記事ID']-1]||''),articleUrl=String(rec.values[rec.hm['記事URL']-1]||'');
       if(articleUrl&&sbmNormalizeUrl_(articleUrl)!==sbmNormalizeUrl_(doctor.article_url||''))throw new Error('診断結果の記事URLが一致しません。');
       var source={article:{article_id:articleId,url:articleUrl,title:String(rec.values[rec.hm['記事タイトル']-1]||'')}};
       // 既存の経過観察開始処理を再利用。状態管理・日次処理の実装自体は変更しない。
+      if(userMonitor){var days=Number(doctor.reexamination&&doctor.reexamination.review_after_days||doctor.review_schedule&& (doctor.review_schedule.next_review_after_days||doctor.review_schedule.review_after_days)||28);n.reviewDate=sbmDateAfterDaysText_(days);}
       var monitor=sbmDoctorStartExtendedMonitoring_(source,doctor,n);
       var fresh=sbmDoctorFindCaseRow_(caseId);if(!fresh)throw new Error('経過観察のCaseを確認できません。');
       function update(k,v){if(fresh.hm[k])fresh.values[fresh.hm[k]-1]=v;}
-      var timestamp=sbmNowText_();update('確認種別','SEARCH_CONSOLE_URL_INSPECTION');update('確認結果',sbmDoctorConfirmationLabel_(resultCode));update('確認詳細',String(rawText||'').substring(0,45000));update('確認日時',timestamp);update('状態コード','MONITORING');update('状態','追加経過観察中');update('更新日時',timestamp);
+      var timestamp=sbmNowText_();update('確認種別',userMonitor?sbmDoctorUserConfirmationSpec_(doctor,n).type:'SEARCH_CONSOLE_URL_INSPECTION');update('確認結果',sbmDoctorConfirmationLabel_(resultCode));update('確認詳細',String(rawText||'').substring(0,45000));update('確認日時',timestamp);update('状態コード','MONITORING');update('状態','追加経過観察中');update('更新日時',timestamp);
       fresh.sheet.getRange(fresh.row,1,1,fresh.values.length).setValues([fresh.values]);
       try{sbmDoctorEnsureMonitoringSync_(articleId,articleUrl);}catch(eSync){try{sbmLog_('DoctorConfirmationMonitorSync','Warning',String(eSync));}catch(ignoreSync){}}
-      return {ok:true,route:'MONITOR',message:'URL検査の正常結果を登録しました。記事を変更せず経過観察を継続します。',reviewDate:String(doctor.reexamination&&doctor.reexamination.review_date||''),monitoring:monitor};
+      return {ok:true,route:'MONITOR',message:userMonitor?'指定された確認・処置の完了を登録し、経過観察を開始します。':'URL検査の正常結果を登録しました。記事を変更せず経過観察を継続します。',reviewDate:userMonitor?n.reviewDate:String(doctor.reexamination&&doctor.reexamination.review_date||''),monitoring:monitor};
     }
     var spec=sbmDoctorUserConfirmationSpec_(doctor,n);if(!spec.canSubmit)throw new Error('具体的な確認事項がないため登録できません。aDoctorの診断原文を確認してください。');if(!spec.choices.some(function(c){return c.code===resultCode;}))throw new Error('確認結果の選択肢が正しくありません。');var now=sbmNowText_();
     put('確認種別',spec.type);put('確認結果',sbmDoctorConfirmationLabel_(resultCode));put('確認詳細',String(rawText||'').substring(0,45000));put('確認日時',now);put('状態コード','FOLLOW_UP_REQUEST_READY');put('状態','Doctor再診依頼作成済み');put('更新日時',now);
@@ -23253,7 +23295,7 @@ function sbmDoctorShowSingleCaseResumeDialog_(info){
     '<div id="resumeLoading" class="card"><b>再開データを準備しています…</b><div class="note">保存済みの依頼文と現在の工程を画面へ復元しています。GSC取得や記事再取得は行っていません。</div></div>'+
     '<div id="requestCard" class="card hidden"><b id="requestTitle">aDoctorへ依頼</b><div id="requestNote" class="note">保存済みCaseIDを使って続きから再開します。</div><textarea id="request" readonly></textarea><div id="requestCopyStatus" class="status"></div><div class="actions"><button class="primary" onclick="copyReq()">依頼文をコピー</button></div></div>'+
     '<div id="resultCard" class="card hidden"><b id="resultTitle">回答を登録</b><div id="resultNote" class="note"></div><textarea id="result" placeholder="回答全文またはJSONを貼り付けてください"></textarea><div id="resultStatus" class="status"></div><div class="actions"><button id="resultBtn" class="primary" onclick="submitResult()">回答を登録して次へ進む</button></div></div>'+
-    '<div id="confirmCard" class="card hidden"><b id="confirmCardTitle">SBMによる処理結果</b><div id="confirmInstruction" class="note" style="white-space:pre-wrap;line-height:1.85;margin:12px 0 18px"></div><div id="choices"></div><textarea id="confirmRaw" placeholder="確認結果・メモ（任意）"></textarea><div id="confirmStatus" class="status"></div><div id="publishedPartialRecovery" class="hidden" style="margin:12px 0;padding:12px;border:1px solid #dadce0;border-radius:8px"><b>公開済みの記事改善を登録</b><p class="note">aWriterの修正結果はSBMに保存されています。回答が「一部完了・公開可能」だったため、公開済みかどうかの確認待ちになっています。<br>記事を公開更新済みなら、保存済みの結果を使って改善登録できます。aDoctor・aWriterへの再依頼は不要です。</p><p class="note"><b>登録後：</b>記事管理を「モニター中」に変更し、改善の推移・改善履歴に反映します。未解決の事項や依頼違反がある場合はSBMが登録を制限します。</p><label><input id="confirmPublishedPartial" type="checkbox" onchange="document.getElementById(&quot;confirmPublishedPartialBtn&quot;).disabled=!this.checked"> 今回の修正内容を記事に反映し、公開更新しました</label><div class="actions"><button id="confirmPublishedPartialBtn" class="primary" disabled onclick="confirmPublishedPartial()">公開済みの改善結果を登録</button></div><div id="partialRecoveryProgress" class="hidden" role="status" aria-live="polite" style="margin-top:12px;padding:12px;border:1px solid #c7d7f5;border-radius:8px;background:#eef4ff"><span id="partialRecoverySpinner" style="display:inline-block;width:16px;height:16px;border:3px solid #c5d5f6;border-top-color:#1967d2;border-radius:50%;vertical-align:middle;margin-right:8px;animation:sbmRecoverySpin .8s linear infinite"></span><b id="partialRecoveryProgressTitle">登録処理中です…</b><div id="partialRecoveryProgressDetail" class="note" style="margin-top:6px">保存済みの改善結果を確認し、記事管理・改善の推移・改善履歴を更新しています。完了メッセージが出るまでお待ちください。再度ボタンを押す必要はありません。</div></div></div><div class="actions"><button id="confirmBtn" class="primary" onclick="submitConfirm()">確認結果を登録して再診依頼を作る</button></div></div>'+
+    '<div id="confirmCard" class="card hidden"><b id="confirmCardTitle">SBMによる処理結果</b><div id="confirmInstruction" class="note" style="white-space:pre-wrap;line-height:1.85;margin:12px 0 18px"></div><div id="choices"></div><textarea id="confirmRaw" placeholder="確認結果・メモ（任意）"></textarea><div id="confirmStatus" class="status"></div><div id="publishedPartialRecovery" class="hidden" style="margin:12px 0;padding:12px;border:1px solid #dadce0;border-radius:8px"><b>公開済みの記事改善を登録</b><p class="note">aWriterの修正結果はSBMに保存されています。回答が「一部完了・公開可能」だったため、公開済みかどうかの確認待ちになっています。<br>記事を公開更新済みなら、保存済みの結果を使って改善登録できます。aDoctor・aWriterへの再依頼は不要です。</p><p class="note"><b>登録後：</b>記事管理を「モニター中」に変更し、改善の推移・改善履歴に反映します。未解決の事項や依頼違反がある場合はSBMが登録を制限します。</p><label><input id="confirmPublishedPartial" type="checkbox" onchange="document.getElementById(&quot;confirmPublishedPartialBtn&quot;).disabled=!this.checked"> 今回の修正内容を記事に反映し、公開更新しました</label><div class="actions"><button id="confirmPublishedPartialBtn" class="primary" disabled onclick="confirmPublishedPartial()">公開済みの改善結果を登録</button></div><div id="partialRecoveryProgress" class="hidden" role="status" aria-live="polite" style="margin-top:12px;padding:12px;border:1px solid #c7d7f5;border-radius:8px;background:#eef4ff"><span id="partialRecoverySpinner" style="display:inline-block;width:16px;height:16px;border:3px solid #c5d5f6;border-top-color:#1967d2;border-radius:50%;vertical-align:middle;margin-right:8px;animation:sbmRecoverySpin .8s linear infinite"></span><b id="partialRecoveryProgressTitle">登録処理中です…</b><div id="partialRecoveryProgressDetail" class="note" style="margin-top:6px">保存済みの改善結果を確認し、記事管理・改善の推移・改善履歴を更新しています。完了メッセージが出るまでお待ちください。再度ボタンを押す必要はありません。</div></div></div><div class="actions"><button id="confirmBtn" class="primary" onclick="submitConfirm()">確認・処置結果を登録</button></div></div>'+
     '<div id="closeCard" class="card hidden"><b>③ 診断結果：経過観察を終了します</b><div id="closeMessage" class="note" style="white-space:pre-wrap;margin-top:8px"></div><div id="closeStatus" class="status"></div><div class="actions"><button id="closeMonitoringBtn" class="primary" onclick="completeCloseMonitoringResume()">モニターを終了して完了登録</button></div></div>'+
     '<div id="nextCard" class="card hidden"><b id="nextTitle">次の処置</b><div id="nextMsg" class="note"></div><textarea id="nextReq" readonly></textarea><div id="nextCopyStatus" class="status"></div><div class="actions"><button id="copyNextBtn" class="primary" onclick="copyNext()">紹介状をコピー</button></div></div>'+
     '<div id="articleCard" class="card hidden"><b>対象記事</b><div class="note">紹介状を確認・コピーした後、実際の記事を開いて処置内容を確認できます。</div><div class="actions" style="justify-content:flex-start"><a id="articleOpen" class="link-button" target="_blank" rel="noopener noreferrer">この記事を開く</a></div></div>'+
@@ -23275,7 +23317,7 @@ function sbmDoctorShowSingleCaseResumeDialog_(info){
 
     'function submitWriter(){const raw=document.getElementById("writerResult").value.trim(),b=document.getElementById("writerBtn");if(!raw){status("writerStatus","aWriterの回答全文を貼り付けてください。","err");return}b.disabled=true;b.textContent="処理中…";status("writerStatus","aWriterの改善結果を登録しています…","");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="aWriterの改善結果を登録";if(r&&r.pendingDecision){showWriterDecisions(r);status("writerStatus","確認事項があります。aWriterへ回答し、最終回答を再登録してください。","err")}else{hide("writerDecisionCard");status("writerStatus",r&&r.message?r.message:"登録できませんでした。","err")}return}b.style.display="none";status("writerStatus",r.message||"aWriterの改善結果を登録しました。","ok");showArticle()}).withFailureHandler(function(e){b.disabled=false;b.textContent="aWriterの改善結果を登録";status("writerStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterWriterTreatmentResultFromDialog(raw,info.caseId||"",info.articleId||"",info.articleUrl||"",document.getElementById("writerPublished").checked)}'+
     'function submitMerge(){const raw=document.getElementById("mergeResult").value.trim(),b=document.getElementById("mergeBtn");if(!raw){status("mergeStatus","aMergeの回答全文を貼り付けてください。","err");return}b.disabled=true;b.textContent="処理中…";status("mergeStatus","aMergeの統合結果を登録しています…","");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="aMergeの統合結果を登録";status("mergeStatus",r&&r.message?r.message:"登録できませんでした。","err");return}b.style.display="none";status("mergeStatus",r.message||"aMergeの統合結果を登録しました。","ok");showArticle()}).withFailureHandler(function(e){b.disabled=false;b.textContent="aMergeの統合結果を登録";status("mergeStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterMergeTreatmentResultFromDialog(raw)}'+
-    'function submitConfirm(){const p=document.querySelector("input[name=c]:checked"),raw=document.getElementById("confirmRaw").value.trim(),b=document.getElementById("confirmBtn");if(!p){status("confirmStatus","確認結果を選択してください。","err");return}if(p.value==="OTHER_OR_UNCLEAR"){status("confirmStatus","検査できなかった場合は確認待ちのまま閉じてください。","err");return}b.disabled=true;b.textContent="登録中…";google.script.run.withSuccessHandler(function(r){b.disabled=false;updateConfirmButton();if(!r||!r.ok){status("confirmStatus",r&&r.message?r.message:"登録できませんでした。","err");return}status("confirmStatus",r.message||"登録しました。","ok");hide("confirmCard");show("nextCard");if(r.route==="MONITOR"){document.getElementById("nextTitle").textContent="経過観察を継続します";document.getElementById("nextMsg").textContent=(r.message||"")+(r.reviewDate?" 次回再診予定："+r.reviewDate:"");document.getElementById("nextReq").style.display="none";document.getElementById("copyNextBtn").style.display="none";return}document.getElementById("nextTitle").textContent="aDoctorへ再診";document.getElementById("nextMsg").textContent="URL検査で問題が確認されたため、再診を依頼してください。";document.getElementById("nextReq").value=r.followUpRequest||"";activeDoctorRequest=r.followUpRequest||"";document.getElementById("resultTitle").textContent="aDoctorの再診結果をSIMSへ返す";document.getElementById("resultNote").textContent="aDoctorの回答全文を貼り付けてください。";document.getElementById("result").value="";show("resultCard");document.getElementById("nextCard").after(document.getElementById("resultCard"))}).withFailureHandler(function(e){b.disabled=false;updateConfirmButton();status("confirmStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterUserConfirmationAndBuildFollowUp(activeConfirmationCaseId,p.value,raw)}function updateConfirmButton(){const p=document.querySelector("input[name=c]:checked"),b=document.getElementById("confirmBtn");if(!b)return;const v=p&&p.value;b.disabled=!v||v==="OTHER_OR_UNCLEAR";b.textContent=v==="INDEX_AND_CANONICAL_OK"?"確認結果を登録して経過観察へ":v==="INDEXING_ISSUE"?"確認結果を登録して再診へ":"URL検査の結果を選択してください"}document.addEventListener("change",function(e){if(e.target&&e.target.name==="c")updateConfirmButton()});'+
+    'function submitConfirm(){const p=document.querySelector("input[name=c]:checked"),raw=document.getElementById("confirmRaw").value.trim(),b=document.getElementById("confirmBtn");if(!p){status("confirmStatus","確認結果を選択してください。","err");return}if(p.value==="OTHER_OR_UNCLEAR"){status("confirmStatus","検査できなかった場合は確認待ちのまま閉じてください。","err");return}b.disabled=true;b.textContent="登録中…";google.script.run.withSuccessHandler(function(r){b.disabled=false;updateConfirmButton();if(!r||!r.ok){status("confirmStatus",r&&r.message?r.message:"登録できませんでした。","err");return}status("confirmStatus",r.message||"登録しました。","ok");hide("confirmCard");show("nextCard");if(r.route==="MONITOR"){document.getElementById("nextTitle").textContent="経過観察を継続します";document.getElementById("nextMsg").textContent=(r.message||"")+(r.reviewDate?" 次回再診予定："+r.reviewDate:"");document.getElementById("nextReq").style.display="none";document.getElementById("copyNextBtn").style.display="none";return}document.getElementById("nextTitle").textContent="aDoctorへ再診";document.getElementById("nextMsg").textContent="URL検査で問題が確認されたため、再診を依頼してください。";document.getElementById("nextReq").value=r.followUpRequest||"";activeDoctorRequest=r.followUpRequest||"";document.getElementById("resultTitle").textContent="aDoctorの再診結果をSIMSへ返す";document.getElementById("resultNote").textContent="aDoctorの回答全文を貼り付けてください。";document.getElementById("result").value="";show("resultCard");document.getElementById("nextCard").after(document.getElementById("resultCard"))}).withFailureHandler(function(e){b.disabled=false;updateConfirmButton();status("confirmStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterUserConfirmationAndBuildFollowUp(activeConfirmationCaseId,p.value,raw)}function updateConfirmButton(){const p=document.querySelector("input[name=c]:checked"),b=document.getElementById("confirmBtn");if(!b)return;const v=p&&p.value;b.disabled=!v||v==="OTHER_OR_UNCLEAR";b.textContent=(v==="INDEX_AND_CANONICAL_OK"||v==="CONFIRMATION_ALL_OK")?"確認・処置結果を登録":v==="INDEXING_ISSUE"?"確認結果を登録して再診へ":"確認・処置結果を登録"}document.addEventListener("change",function(e){if(e.target&&e.target.name==="c")updateConfirmButton()});'+
     '</script></body></html>';
   sbmShowThemedModalDialog_(HtmlService.createHtmlOutput(html).setWidth(820).setHeight(760),'精密診断の結果と次の処置');
 }
@@ -23471,6 +23513,7 @@ function sbmDoctorRecoverLockedUserConfirmationCases_(){
     var oldState=String(r[hm['状態コード']-1]||'');
     if(oldState!=='WORKFLOW_LOCKED'&&oldState!=='MONITORING')return;
     // Do not reclaim cases with a completed Writer treatment.
+    if(oldState==='MONITORING'&&hm['確認日時']&&String(r[hm['確認日時']-1]||'').trim())return;
     if(oldState==='MONITORING'&&hm['Writer結果JSON']&&String(r[hm['Writer結果JSON']-1]||'').trim())return;
     var raw=String(r[hm['Doctor結果JSON']-1]||'').trim();if(!raw)return;
     var doctor,n;try{doctor=JSON.parse(raw);n=sbmDoctorNormalizeCaseResult_(doctor);}catch(ignore){return;}
@@ -25255,7 +25298,14 @@ function sbmDoctorPromptWriterResultJson_(){
   return obj;
 }
 function sbmDoctorTreatmentComponentKey_(component){
-  var c=String(component||'').toLowerCase();
+  var c=String(component||'').trim().toLowerCase();
+  if(c==='h1'||c==='h1タイトル'||c==='記事タイトル')return 'article_title';
+  if(c==='seoタイトル')return 'seo_title';
+  if(c==='メタディスクリプション')return 'meta_description';
+  if(c==='導入文')return 'introduction';
+  if(c.indexOf('よくある質問')>=0)return 'faq';
+  if(c.indexOf('内部リンク')>=0)return 'internal_link';
+  if(c.indexOf('見出し')>=0)return 'headings';
   if(c.indexOf('internal_link')>=0)return 'internal_link';
   if(c.indexOf('meta_description')>=0||c==='description')return 'meta_description';
   if(c.indexOf('introduction')>=0||c.indexOf('lead')>=0)return 'introduction';
@@ -25346,15 +25396,12 @@ function sbmDoctorWriterChangeSummary_(o){
 
 function sbmDoctorTreatmentResultAsFeedback_(o){
   var performed=Array.isArray(o.performed_changes)?o.performed_changes:[], pub=o.publication_result||{};
-  var publicChanges=performed.map(function(x){return {
+  var source=Array.isArray(pub.public_ok_changes)?pub.public_ok_changes:performed;
+  var publicChanges=source.filter(function(x){return x&&typeof x==='object'&&(!x.decision||String(x.decision).toUpperCase()==='PUBLIC_OK');}).map(function(x){return {
     target:sbmDoctorTreatmentComponentKey_(x.component||x.target),
     before:x.before||'',after:x.after||'',reason:x.reason||'',expected_effect:x.expected_effect||''
   };});
-  if(!publicChanges.length&&Array.isArray(pub.public_ok_changes)){
-    publicChanges=pub.public_ok_changes.map(function(x){return {
-      target:sbmDoctorTreatmentComponentKey_(x.target||x.component),before:x.before||'',after:x.after||'',reason:x.reason||'',expected_effect:x.expected_effect||''
-    };});
-  }
+  if(Array.isArray(o.internal_links_added)&&o.internal_links_added.length)publicChanges.push({target:'internal_link'});
   var summary=sbmDoctorWriterChangeSummary_(o);
   return {
     format:'SIMS_FEEDBACK_V2',contract_version:'4.2',article_id:o.article_id||'',article_url:o.article_url||'',completed_at:o.completed_at||sbmNowText_(),ai_name:'SIMS Writer',improvement_method:'aDoctor→aWriter',
@@ -26117,11 +26164,8 @@ function sbmDoctorStoreWriterTreatmentResult_(o,publishedConfirmed){
   }else if(completedTreatment){
     // 再診元の旧観察サイクルは、aWriter処置が完了した時点で役目を終えます。
     // 旧履歴を REVIEW_REQUIRED のまま残すと「改善の推移」に要再診行が残り続けるため、
-    // 新しい改善履歴を作る前に旧履歴を COMPLETED（処置へ移行済み）として閉じます。
+    // 新しい改善履歴と推移の登録確認後に旧履歴を区切ります。
     var previousHistoryId=rec.hm['改善履歴ID']?String(rec.values[rec.hm['改善履歴ID']-1]||'').trim():'';
-    if(previousHistoryId){
-      try{sbmSetMonitoringLifecycleByHistoryId_(previousHistoryId,'COMPLETED');}catch(eClosePrevious){sbmLog_('DoctorClosePreviousMonitoring','Warning',String(eClosePrevious));}
-    }
     // Doctor紹介で完了した処置も通常改善と同じ履歴・モニタリング基盤へ接続します。記事ランクは変更しません。
     // GSC非取得で記事管理行が消えていても、結果登録前に管理行を復元します。
     try{sbmDoctorEnsureArticleDbRowForMonitoring_(o.article_id,o.article_url||rec.values[rec.hm['記事URL']-1],rec.hm['記事タイトル']?rec.values[rec.hm['記事タイトル']-1]:'');}catch(eRestoreBeforeRegister){sbmLog_('DoctorArticleDbRestoreBeforeRegister','Warning',String(eRestoreBeforeRegister));}
@@ -26135,6 +26179,7 @@ function sbmDoctorStoreWriterTreatmentResult_(o,publishedConfirmed){
     // 途中失敗時はCaseをWriter待ちのまま残し、同じ回答の再登録で既存履歴を使って復旧できる。
     var effectCommit=sbmDoctorSyncSingleEffectRowAfterWriter_(committedHistoryId,o.article_id,o.article_url||rec.values[rec.hm['記事URL']-1]);
     if(!effectCommit||effectCommit.ok===false)throw new Error('改善履歴は登録されましたが、改善の推移への反映確認に失敗しました。Caseは未完了のまま保持します。');
+    if(previousHistoryId&&previousHistoryId!==committedHistoryId){try{sbmSetMonitoringLifecycleByHistoryId_(previousHistoryId,'SUPERSEDED');}catch(eClosePrevious){sbmLog_('DoctorClosePreviousMonitoring','Warning',String(eClosePrevious));}}
     rec.values[rec.hm['状態コード']-1]='MONITORING';rec.values[rec.hm['状態']-1]='モニター中';
     if(rec.hm['改善履歴ID'])rec.values[rec.hm['改善履歴ID']-1]=committedHistoryId;
     if(rec.hm['再診予定日'])rec.values[rec.hm['再診予定日']-1]=sbmDateAfterDaysText_(Number(o.recommended_review_days||28)||28);
@@ -30701,13 +30746,14 @@ function sbmSheetRepairInspectV9372_(){
 function sbmSheetRepairPreviewV9372_(){
   var r=sbmSheetRepairInspectV9372_();
   return {ok:true,active:r.activeCount,current:r.currentCount,remove:r.extra.length,missing:r.missing.length,badIds:r.bad.length,
-    warnings:r.invalid.length+r.duplicates.length,activeIds:Object.keys(r.active).sort(),canRepair:r.activeCount>0&&r.invalid.length===0&&r.duplicates.length===0,
-    message:r.invalid.length||r.duplicates.length?'記事管理のIDに重複・異常があります。書き込みを停止します。':'バックアップ後、モニター中だけを再構成します。'};
+    warnings:r.invalid.length+r.duplicates.length,activeIds:Object.keys(r.active).sort(),canRepair:r.activeCount>0&&r.invalid.length===0&&r.duplicates.length===0&&r.missing.length===0,
+    message:r.invalid.length||r.duplicates.length?'記事管理のIDに重複・異常があります。書き込みを停止します。':r.missing.length?'推移に欠損行があります。測定値の推測復元を避けるため修復を停止します。':'バックアップ後、モニター中だけを再構成します。'};
 }
 function sbmSheetRepairRunV9372_(){
   var ss=SpreadsheetApp.getActiveSpreadsheet(),r=sbmSheetRepairInspectV9372_();
   if(!r.activeCount)throw new Error('モニター中が0件です。誤判定による全件削除を防ぐため修復を停止しました。');
   if(r.invalid.length||r.duplicates.length)throw new Error('記事管理のArticleIDが不正または重複しています。修復を中止しました。');
+  if(r.missing.length)throw new Error('推移に欠損案件があります: '+r.missing.join(', ')+'。測定結果を推測で再生成せず中止します。');
   var sh=ss.getSheetByName(SBM_SHEETS.EFFECT),hist=ss.getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY);
   if(!sh)throw new Error('改善の推移が存在しません。現在は既存シートの安全な再構築のみ対応します。');
   var eh=sbmHeaderMap_(sh);
@@ -30895,6 +30941,26 @@ function sbmHomeImageTraceV947_(stage){
     console.log('SBM_HOME_TRACE_V947 '+JSON.stringify({stage:stage,images:images}));
   }catch(e){console.log('SBM_HOME_TRACE_V947 '+stage+' '+String(e));}
 }
+/** Pie only: preserve existing image object; verify insertion before cleanup. */
+function sbmV963PlacePie_(home,data,anchor,signature,props){
+  var title='記事改善の状況', marker='SBM_HOME_CHART_PIE';
+  function matches(c){var i=c.getContainerInfo();return i.getAnchorRow()===6&&i.getAnchorColumn()===1&&String(c.getOptions().get('title')||'')===title;}
+  var old=home.getCharts().filter(matches);
+  if(old.length>1)throw new Error('円グラフ重複: '+old.length);
+  var builder=old.length?old[0].modify():home.newChart();
+  var chart=builder.clearRanges().addRange(data.getRange('A1:B6')).setChartType(Charts.ChartType.PIE)
+    .setNumHeaders(1).setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
+    .setPosition(anchor.getRow(),anchor.getColumn(),0,0).setOption('title',title)
+    .setOption('width',230).setOption('height',190).setOption('pieHole',0.42)
+    .setOption('colors',['#d5dbe5','#42a879','#facc15','#7dd3fc','#a97850'])
+    .setOption('legend',{position:'none'}).setOption('pieSliceText','percentage').build();
+  if(old.length)home.updateChart(chart);else home.insertChart(chart);
+  SpreadsheetApp.flush();
+  if(home.getCharts().filter(matches).length!==1)throw new Error('埋め込み円グラフ配置未確認');
+  home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===marker;}).forEach(function(x){x.remove();});
+  props.deleteProperty('SBM_HOME_PIE_SIGNATURE_V963B');
+  console.log('SBM_V963_PIE_NATIVE '+JSON.stringify({signature:signature,objectVerified:true,visualVerified:false}));
+}
 function sbmHomeChartsV9348_(snapshot,options) {
   options=options||{};
   var ss=SpreadsheetApp.getActiveSpreadsheet(),home=ss.getSheetByName(SBM_SHEETS.HOME);
@@ -30937,47 +31003,7 @@ function sbmHomeChartsV9348_(snapshot,options) {
   try{home.getRange('F11:J11').breakApart();home.getRange('F11:J11').clearContent();}catch(ignoreOldDiagnostic){}
   // v9.3.56: Keep the existing over-grid image objects. Updating them in place
   // avoids the remove/insert race that made charts vanish at the end of refresh.
-  var pieBlob=null,barBlob=null,renderFailures=[];
   var legendLabels=sbmHomeLegendLabels_(labels,nums);
-  try {
-  var pieTable=Charts.newDataTable().addColumn(Charts.ColumnType.STRING,'作業状態')
-    .addColumn(Charts.ColumnType.NUMBER,'件数');
-  labels.forEach(function(label,i){pieTable.addRow([legendLabels[i],nums[i]]);});
-  var pie=Charts.newPieChart().setDataTable(pieTable).setDimensions(230,190)
-    .setOption('title','記事改善の状況').setOption('pieHole',0.42)
-    .setOption('colors',['#d5dbe5','#42a879','#facc15','#7dd3fc','#a97850'])
-    .setOption('pieSliceText','percentage').setOption('pieSliceTextStyle',{color:'#202124',fontSize:11})
-    .setOption('legend',{position:'none'})
-    .setOption('chartArea',{left:4,top:25,width:'94%',height:'80%'})
-    .build();
-  // Skip rendering when there is no actual daily history. No fabricated chart data.
-    pieBlob=pie.getAs('image/png');
-    if(!pieBlob||!pieBlob.getBytes().length)throw new Error('円グラフPNGが空です');
-  }catch(e){pieBlob=null;renderFailures.push("円グラフ生成: "+String(e));}
-  try {
-    if(hasRankHistory){
-      var barTable=Charts.newDataTable().addColumn(Charts.ColumnType.STRING,'日付');
-      ['エース','成長','安定','育成','発芽','未発芽','未取得'].forEach(function(v){
-        barTable.addColumn(Charts.ColumnType.NUMBER,v);
-      });
-      chartRows.forEach(function(row){
-        var values=row.slice(1).map(function(v){return Math.max(0,Number(v)||0);});
-        var total=values.reduce(function(a,b){return a+b;},0);
-        barTable.addRow([String(row[0])].concat(values.map(function(v){return total?v/total:0;})));
-      });
-      var bar=Charts.newColumnChart().setDataTable(barTable).setDimensions(425,190)
-        .setOption('title','記事ランク構成（直近28日・100%）')
-        .setOption('isStacked',true).setOption('bar',{groupWidth:'100%'})
-        .setOption('colors',['#2878e5','#3b9b80','#8bc34a','#facc15','#e8a55a','#b0bec5','#d1d5db'])
-        .setOption('vAxis',{format:'percent',viewWindow:{min:0,max:1},textStyle:{fontSize:9}})
-        .setOption('hAxis',{showTextEvery:7,textStyle:{fontSize:9}})
-        .setOption('legend',{position:'bottom',textStyle:{fontSize:8}})
-        .setOption('chartArea',{left:36,top:25,width:'87%',height:'61%'})
-        .build();
-      barBlob=bar.getAs('image/png');
-      if(!barBlob||!barBlob.getBytes().length)throw new Error('棒グラフPNGが空です');
-    }
-  }catch(e){barBlob=null;renderFailures.push("棒グラフ生成: "+String(e));}
   // Complete sheet geometry BEFORE changing image content or anchors.
   home.setRowHeights(6,7,28);
   home.getRange('F11:J11').breakApart();
@@ -30988,39 +31014,10 @@ function sbmHomeChartsV9348_(snapshot,options) {
   SpreadsheetApp.flush();
 
   var props=PropertiesService.getDocumentProperties();
-  var failures=renderFailures.slice();
-  function images_(title){return home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===title;});}
-  function valid_(img,anchor,width){var a=img.getAnchorCell();return a.getRow()===anchor.getRow()&&a.getColumn()===anchor.getColumn()&&img.getWidth()===width&&img.getHeight()===190;}
-  function refreshIfChanged_(title,blob,anchor,signature,propKey){
-    if(!blob)return;
-    var width=title==='SBM_HOME_CHART_PIE'?230:425;
-    var old=images_(title),img=old[0];
-    if(img&&props.getProperty(propKey)===signature&&valid_(img,anchor,width)&&old.length===1)return;
-    // Insert and verify the replacement before removing any previous image.
-    var fresh=null;
-    try{
-      fresh=home.insertImage(blob,anchor.getColumn(),anchor.getRow());
-      fresh.setAltTextTitle(title+'_PENDING');fresh.setAnchorCell(anchor);fresh.setAnchorCellXOffset(0);fresh.setAnchorCellYOffset(0);fresh.setWidth(width);fresh.setHeight(190);
-      SpreadsheetApp.flush();
-      if(!images_(title+'_PENDING').some(function(x){return valid_(x,anchor,width);}))throw new Error('新画像の配置確認に失敗');
-      fresh.setAltTextTitle(title);SpreadsheetApp.flush();
-      if(images_(title).length<old.length+1)throw new Error('新画像の存在確認に失敗');
-    }catch(e){if(fresh)try{fresh.remove();}catch(ignore){}throw e;}
-    old.forEach(function(x){x.remove();});
-    SpreadsheetApp.flush();
-    var actual=images_(title);
-    if(actual.length!==1||!valid_(actual[0],anchor,width))throw new Error('最終配置確認に失敗');
-    props.setProperty(propKey,signature);
-  }
   function placeAll_(){
-    var errors=failures.slice();
-    function attempt_(title,blob,anchor,signature,key){
-      if(!blob)return;
-      for(var i=0;i<2;i++)try{refreshIfChanged_(title,blob,anchor,signature,key);return;}catch(e){if(i===1)errors.push(title+': '+String(e));}
-    }
-    attempt_('SBM_HOME_CHART_PIE',pieBlob,home.getRange('A6'),JSON.stringify(nums),'SBM_HOME_PIE_SIGNATURE_V944');
-    if(hasRankHistory)attempt_('SBM_HOME_CHART_RANK',barBlob,home.getRange('F6'),JSON.stringify(chartRows),'SBM_HOME_RANK_SIGNATURE_V942');
-    else {images_('SBM_HOME_CHART_RANK').forEach(function(x){x.remove();});props.deleteProperty('SBM_HOME_RANK_SIGNATURE_V942');}
+    var errors=[];
+    try{sbmV963PlacePie_(home,data,home.getRange('A6'),JSON.stringify(nums),props);}catch(e){errors.push('円グラフ: '+String(e));}
+    try{sbmV963PlaceRank_(home,data,chartRows.length,props);}catch(e){errors.push('棒グラフ: '+String(e));}
     SpreadsheetApp.flush();
     if(errors.length){home.getRange('F12:J12').setValue('グラフ更新に失敗：Home画面の更新を実行してください');sbmLog_('HomeCharts','Warning',errors.join(' / '));throw new Error(errors.join(' / '));}
   }
@@ -32105,4 +32102,124 @@ function sbmHomeDashboardMessageV124_(name,snap,runtime){
   var next=review?'今日の改善に再診候補があれば優先してください。':(w.unstarted||w.today)?'今日の改善から優先度の高い記事を選びましょう。':'測定結果を確認し、次の改善候補を待ちましょう。';
   if(runtime&&!runtime.completedToday&&!runtime.running)next='まず日次処理の状態を確認してください。'+next;
   return first+'\n'+next;
+}
+
+
+/** v9.6.3: READ ONLY. No sheet creation, no header mutation, no data writes. */
+function sbmV963ReadOnlyAudit(){
+  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  function read(name){var sh=ss.getSheetByName(name);if(!sh)return {missing:true,rows:[]};
+    var a=sh.getDataRange().getValues(),head=a.shift()||[];
+    return {missing:false,rows:a.map(function(r,i){var o={_row:i+2};head.forEach(function(k,j){o[String(k).trim()]=r[j];});return o;}).filter(function(o){return head.some(function(k){return String(o[String(k).trim()]||'').trim();});})};}
+  var db=read(SBM_SHEETS.ARTICLE_DB),eff=read(SBM_SHEETS.EFFECT),hist=read(SBM_SHEETS.FEEDBACK_HISTORY);
+  if(db.missing||eff.missing||hist.missing)return {ok:false,readOnly:true,missingSheets:[db.missing?'記事管理':'',eff.missing?'改善の推移':'',hist.missing?'改善履歴':''].filter(Boolean)};
+  var active=db.rows.filter(function(r){return /モニター中/.test(String(r['作業状態']||''));});
+  var ids={},duplicates=[],stale=[],unmatched=[],dueMismatch=[],historyConflicts=[];
+  active.forEach(function(r){var id=String(r['ArticleID']||'').trim();if(ids[id])duplicates.push({id:id,rows:[ids[id]._row,r._row]});else ids[id]=r;});
+  var seen={};eff.rows.forEach(function(r){var id=String(r['ArticleID']||'').trim();
+    if(!ids[id])stale.push({row:r._row,id:id,reason:'article_not_monitoring'});
+    else if(seen[id])duplicates.push({id:id,rows:[seen[id]._row,r._row]});
+    else {seen[id]=r;if(ids[id]['記事URL']&&r['記事URL']&&sbmNormalizeUrl_(ids[id]['記事URL'])!==sbmNormalizeUrl_(r['記事URL']))unmatched.push({row:r._row,id:id,reason:'url_mismatch'});}
+    var h=hist.rows.filter(function(x){return String(x['改善履歴ID']||'').trim()&&String(x['改善履歴ID']||'').trim()===String(r['改善履歴ID']||'').trim();});
+    if(h.length===1&&r['次回測定予定日']){var d=sbmNextWeeklyDueDate_(h[0]),actual=sbmParseDate_(r['次回測定予定日']);
+      if(d&&actual&&Utilities.formatDate(d,'Asia/Tokyo','yyyy-MM-dd')!==Utilities.formatDate(actual,'Asia/Tokyo','yyyy-MM-dd'))dueMismatch.push({row:r._row,id:id,expected:Utilities.formatDate(d,'Asia/Tokyo','yyyy-MM-dd'),actual:Utilities.formatDate(actual,'Asia/Tokyo','yyyy-MM-dd')});}
+  });
+  hist.rows.forEach(function(r){var life=String(r['モニター状態']||'').toUpperCase(),state=String(r['状態']||''),final=String(r['最終判定']||'');
+    if((life==='COMPLETED'||life==='SUPERSEDED')&&state==='モニター中')historyConflicts.push({row:r._row,id:r['改善履歴ID'],life:life,state:state,final:final});});
+  return {ok:true,readOnly:true,articleMonitoring:active.length,effectRows:eff.rows.length,uniqueEffectArticles:Object.keys(seen).length,
+    staleEffect:stale,duplicates:duplicates,unmatched:unmatched,missingEffect:Object.keys(ids).filter(function(id){return !seen[id];}),dueMismatch:dueMismatch,historyConflicts:historyConflicts,
+    safeToReconcile:!duplicates.length&&!unmatched.length&&!Object.keys(ids).filter(function(id){return !seen[id];}).length};
+}
+/** Explicit repair; backup is created by the existing v9.3.72 repair before any modification. */
+function sbmV963RepairEffectAfterAudit(){
+  var a=sbmV963ReadOnlyAudit();if(!a.ok||!a.safeToReconcile)throw new Error('読み取り専用診断で未解決の不整合があります。自動修復は中止しました。');
+  return sbmSheetRepairRunV9372_();
+}
+
+/** Manual read-only audit with explicit execution log. */
+function sbmV963LogReadOnlyAudit(){
+  var result=sbmV963ReadOnlyAudit();
+  console.log(JSON.stringify(result,null,2));
+  return result;
+}
+
+/** Narrow date repair: never rebuild effect rows or change history. */
+function sbmV963DuePlan_(){
+  var ss=SpreadsheetApp.getActiveSpreadsheet();
+  sbmV963RequireTimeZone_();
+  var a=sbmV963ReadOnlyAudit();
+  if(!a.ok||!a.safeToReconcile||a.staleEffect.length||a.historyConflicts.length)throw new Error('未解決の整合性問題があります');
+  var sh=ss.getSheetByName(SBM_SHEETS.EFFECT),hm=sbmHeaderMap_(sh),hist=ss.getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY);
+  var rows=hist.getDataRange().getValues(),head=rows.shift(),hi=head.indexOf('改善履歴ID'),ai=head.indexOf('ArticleID'),li=head.indexOf('モニター状態');
+  if(hi<0||ai<0||li<0||!hm['改善履歴ID']||!hm['次回測定予定日'])throw new Error('必要な列がありません');
+  return a.dueMismatch.map(function(x){
+    var id=String(sh.getRange(x.row,hm['改善履歴ID']).getValue()).trim();
+    var matches=rows.filter(function(r){return id&&String(r[hi]).trim()===id;});
+    if(matches.length!==1||String(matches[0][ai]).trim()!==x.id||String(matches[0][li]).trim()!=='ACTIVE')throw new Error('履歴の紐付けが不確実: '+x.id);
+    var cell=sh.getRange(x.row,hm['次回測定予定日']);
+    if(cell.getFormula())throw new Error('数式セルは修復しません: '+x.id);
+    var h={};head.forEach(function(k,i){h[k]=matches[0][i];});
+    var due=sbmNextWeeklyDueDate_(h),old=sbmParseDate_(cell.getValue());
+    if(!due||!old||Utilities.formatDate(due,'Asia/Tokyo','yyyy-MM-dd')!==x.expected||Utilities.formatDate(old,'Asia/Tokyo','yyyy-MM-dd')!==x.actual)throw new Error('予定日を確定できません: '+x.id);
+    return {row:x.row,col:hm['次回測定予定日'],id:x.id,historyId:id,actual:x.actual,expected:x.expected,due:due.toISOString()};
+  });
+}
+function sbmV963PreviewDueRepair(){if(!sbmV963TimeZoneStatus_().ok)return sbmV963InspectTimeZones();var p=sbmV963DuePlan_();console.log(JSON.stringify({readOnly:true,plan:p},null,2));return p;}
+function sbmV963ApplyDueRepair(){
+  var lock=LockService.getDocumentLock();lock.waitLock(30000);
+  try{
+    var p=sbmV963DuePlan_();if(!p.length)return {ok:true,changed:0};
+    var backup=sbmBackupSnapshot_('V963_DUE_REPAIR');
+    if(!backup||!backup.id)throw new Error('バックアップ未確認');
+    if(JSON.stringify(p)!==JSON.stringify(sbmV963DuePlan_()))throw new Error('診断後にデータが変化しました');
+    var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.EFFECT);
+    p.forEach(function(x){sh.getRange(x.row,x.col).setValue(new Date(x.due));});
+    SpreadsheetApp.flush();var result={ok:true,backupId:backup.id,changed:p.length,remaining:sbmV963DuePlan_()};result.ok=!result.remaining.length;console.log(JSON.stringify(result,null,2));return result;
+  }finally{lock.releaseLock();}
+}
+
+function sbmV963InspectTimeZones(){
+  var ss=SpreadsheetApp.getActiveSpreadsheet(),tz=ss.getSpreadsheetTimeZone(),script=Session.getScriptTimeZone();
+  var sh=ss.getSheetByName(SBM_SHEETS.EFFECT),hist=ss.getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY);
+  function read(sheet){var r=sheet.getDataRange(),v=r.getValues(),d=r.getDisplayValues(),h=v.shift();d.shift();return v.map(function(row,i){var o={row:i+2};['ArticleID','改善履歴ID','改善日','改善・治療開始日','次回測定予定日','モニター状態','測定回数'].forEach(function(k){var j=h.indexOf(k);if(j<0)return;var x=row[j];o[k]={raw:x,display:d[i][j],type:Object.prototype.toString.call(x)};if(x instanceof Date){o[k].tokyo=Utilities.formatDate(x,'Asia/Tokyo','yyyy-MM-dd HH:mm:ss');o[k].sheet=Utilities.formatDate(x,tz,'yyyy-MM-dd HH:mm:ss');}});return o;});}
+  var e=read(sh),ids=e.map(function(r){return r['改善履歴ID']&&r['改善履歴ID'].raw;});
+  var result={readOnly:true,spreadsheetTimeZone:tz,scriptTimeZone:script,repairBlocked:tz!=='Asia/Tokyo'||script!=='Asia/Tokyo',effect:e,history:read(hist).filter(function(r){return r['改善履歴ID']&&ids.indexOf(r['改善履歴ID'].raw)>=0;})};
+  console.log(JSON.stringify({readOnly:true,spreadsheetTimeZone:tz,scriptTimeZone:script,repairBlocked:result.repairBlocked,effectCount:e.length,historyCount:result.history.length}));
+  e.forEach(function(r){console.log(JSON.stringify(r));});
+  result.history.forEach(function(r){console.log(JSON.stringify(r));});return result;
+}
+
+/** v9.6.3: explicit timezone guard; never changes settings. */
+function sbmV963TimeZoneStatus_(){
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), expected='Asia/Tokyo';
+  var sheet=ss?String(ss.getSpreadsheetTimeZone()||''):'', script=String(Session.getScriptTimeZone()||'');
+  var ok=sheet===expected&&script===expected;
+  return {ok:ok,readOnly:true,expected:expected,spreadsheetTimeZone:sheet,scriptTimeZone:script,message:ok?'タイムゾーン正常':'タイムゾーン不一致：スプレッドシート='+sheet+' / Apps Script='+script+'。バックアップ後、ファイル → 設定 → タイムゾーンを東京に設定してください。Apps Scriptはプロジェクトの設定で確認してください。設定は自動変更しません。'};
+}
+function sbmV963RequireTimeZone_(){var r=sbmV963TimeZoneStatus_();if(!r.ok)throw new Error(r.message);return r;}
+function sbmV963VerifyTimeZone(){var r=sbmV963TimeZoneStatus_();console.log(JSON.stringify(r));return r;}
+
+/** Native rank chart, using existing daily snapshot counts; no history writes. */
+function sbmV963PlaceRank_(home,data,count,props){
+  var title='記事ランク構成（直近28日・100%）',marker='SBM_HOME_CHART_RANK';
+  function matches(c){var i=c.getContainerInfo();return i.getAnchorRow()===6&&i.getAnchorColumn()===6&&String(c.getOptions().get('title')||'')===title;}
+  var old=home.getCharts().filter(matches);
+  if(count){
+    if(old.length>1)throw new Error('棒グラフ重複');
+    var builder=old.length?old[0].modify():home.newChart();
+    var chart=builder.clearRanges().addRange(data.getRange(10,1,count+1,8)).setChartType(Charts.ChartType.COLUMN)
+      .setNumHeaders(1).setHiddenDimensionStrategy(Charts.ChartHiddenDimensionStrategy.SHOW_BOTH)
+      .setPosition(6,6,0,0).setOption('title',title).setOption('width',425).setOption('height',190)
+      .setOption('isStacked','percent').setOption('bar',{groupWidth:'100%'})
+      .setOption('colors',['#2878e5','#3b9b80','#8bc34a','#facc15','#e8a55a','#b0bec5','#d1d5db'])
+      .setOption('vAxis',{format:'percent',viewWindow:{min:0,max:1},textStyle:{fontSize:9}})
+      .setOption('hAxis',{showTextEvery:7,textStyle:{fontSize:9}})
+      .setOption('legend',{position:'bottom',textStyle:{fontSize:8}}).build();
+    if(old.length)home.updateChart(chart);else home.insertChart(chart);
+    SpreadsheetApp.flush();
+    if(home.getCharts().filter(matches).length!==1)throw new Error('埋め込み棒グラフ配置未確認');
+  }else old.forEach(function(c){home.removeChart(c);});
+  home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===marker;}).forEach(function(x){x.remove();});
+  props.deleteProperty('SBM_HOME_RANK_SIGNATURE_V942');
+  console.log('SBM_V963_RANK_NATIVE '+JSON.stringify({rows:count,objectVerified:true,visualVerified:false}));
 }

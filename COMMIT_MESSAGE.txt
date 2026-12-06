@@ -1,1 +1,1 @@
-fix: v9.5.3 safely complete info-change with legacy history
+Release candidate v9.6.3
