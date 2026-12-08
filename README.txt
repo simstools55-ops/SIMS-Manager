@@ -1,5 +1,3 @@
-# SIMS Manager v9.6.1 — UAT_CANDIDATE
+# SIMS Manager v9.6.5 — 配布用製品版
 
-A000018: USER処置の確認事項抽出、保存済み結果からの再開、明示された経過観察への移行。実環境未確認。
-
-試験用のみ。シートと旧コードをバックアップし、Apps ScriptのCode.gsを全文置換して保存、シートを再読み込み。appsscript.json変更なし。保存済み案件は削除しない。配布テンプレートへの同期・公開は禁止（実機確認まで）。
+更新手順は APPLY-INSTRUCTIONS.md、製品概要は README.md を参照。

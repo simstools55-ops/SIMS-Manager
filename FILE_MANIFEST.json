@@ -9,7 +9,7 @@
   },
   {
     "path": "APPLY-INSTRUCTIONS.md",
-    "sha256": "f14e59e376977e8bb6a94e01a4b4788081b7a5c76da9c905e926c24973f5d2f9"
+    "sha256": "0c83c8db90997d3ebba57d4ffe1e852e985a83dbb0d082b78b5f56123f4ffb85"
   },
   {
     "path": "APPLY-v5.14.10.md",
@@ -49,7 +49,7 @@
   },
   {
     "path": "CHANGELOG.md",
-    "sha256": "5b71c3ad24cdd1f54514682f6c1c7ce353a768e9bf06a823a8d775e672a588f1"
+    "sha256": "c88bbf58d9d75c300c0e86ba9aa3e2187f51c174d8aa7121713ae97ec595c5b4"
   },
   {
     "path": "CLEANUP_AUDIT_v9.3.0.md",
@@ -57,7 +57,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "bd76fb42acc8900912f1ccd9889e598749878db072cee6c4cfeae10f94d8c786"
+    "sha256": "0980c9b99a3031bddb507a491e3955deabee21e2e6103518be563ff0987ce719"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -1661,7 +1661,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "6686ac3bbce2961b11c1773c0c58a0b1361597f7462238b4e92314c11073e54c"
+    "sha256": "03fefe7157128784409d9fa43359b86626d0b6db67f4c55ce14b538578d9e3f6"
   },
   {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
@@ -1853,7 +1853,7 @@
   },
   {
     "path": "README-FIRST.md",
-    "sha256": "d42a09386def6aeb0ade995e40bb1d209e58947d6208c52b87b63b3e7d53252b"
+    "sha256": "49f21872a38be2389d7e8685011ae7fd48ca4f205e075068d4961f742149745b"
   },
   {
     "path": "README-RC8.17.txt",
@@ -1989,11 +1989,11 @@
   },
   {
     "path": "README.md",
-    "sha256": "0d2ab9161cdf27f86e9ace7a2de00249c4e54788abf259b11d78512e0218a6cb"
+    "sha256": "21528852da3ec2592692e24b4e6891b62f7eda87709a4ce54dcb8b7eb5864ac3"
   },
   {
     "path": "README.txt",
-    "sha256": "318e90fed049c28f3d4b2fd76efe31be17844ba8a98619752ee24b38052f655a"
+    "sha256": "3463f21fd718b7429081a02c0dd49cca38d1f53b7d48698cd61bd2d55ce09272"
   },
   {
     "path": "REGRESSION_v9.6.1.md",
@@ -2009,7 +2009,11 @@
   },
   {
     "path": "REGRESSION_v9.6.4.md",
-    "sha256": "dd6963c5ccf2a0c477c077dbd5fb43bcf43b209c4b740947af047ddf37ac8a3b"
+    "sha256": "a0f8aa7669299e1fa97cf54e79ae42c003200aec5d709abaf3186949ed44e72a"
+  },
+  {
+    "path": "REGRESSION_v9.6.5.md",
+    "sha256": "1c61615ecf5831754dac9cf3b8b1e0024647424610fa7fbd8524f423d414a48d"
   },
   {
     "path": "RELEASE-AUDIT-v5.15.0.txt",
@@ -2745,7 +2749,7 @@
   },
   {
     "path": "RELEASE-NOTES-v9.2.103.md",
-    "sha256": "a97e5f10f55921a91f953b87d297c325c05ba55eff269ebbf634a0857877e5de"
+    "sha256": "4014ba2750b57ee37bbf1442896ce86dc696a042ec2b911f89368b7db9f228d0"
   },
   {
     "path": "RELEASE-NOTES-v9.2.104.md",
@@ -5461,7 +5465,7 @@
   },
   {
     "path": "RELEASE_NOTES_v9.3.89.md",
-    "sha256": "11f477cf8ce77614f7ea35942b4bb8b99153be2b596ec340108b7246788682fa"
+    "sha256": "b5a5f154c2427d7bb4fbbd955278881587c67c5b72174a31ac9fbde21301d321"
   },
   {
     "path": "RELEASE_NOTES_v9.3.9.md",
@@ -5593,7 +5597,11 @@
   },
   {
     "path": "RELEASE_NOTES_v9.6.4.md",
-    "sha256": "bc5b4d95cf38c54f9ff549031452dbaa51f0625c47fc5f894e6fef8e39071125"
+    "sha256": "02ec2eee9a3782aaa6b703a884ba037b7f4ba696f4b2e017d6678e1c16727f7c"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.6.5.md",
+    "sha256": "1c61615ecf5831754dac9cf3b8b1e0024647424610fa7fbd8524f423d414a48d"
   },
   {
     "path": "RELEASE_STATUS_v9.6.3.md",
@@ -5829,7 +5837,7 @@
   },
   {
     "path": "VERSION",
-    "sha256": "63587295beb2e458dfcbe3406414df70a0a4a38a5c1a02703158804e1e124a18"
+    "sha256": "c6f4f9428191d17a647b6618417ee6692d2daf413344cef855e0d56305e0daec"
   },
   {
     "path": "VERSION-AUDIT-v5.10.1.md",
@@ -6237,15 +6245,19 @@
   },
   {
     "path": "VERSION_AUDIT_v9.6.4.md",
-    "sha256": "4bec93fd3e717b4d8e2185b92f26cea1bd271f31eb9cac240e0031c3b837a25a"
+    "sha256": "81412ce85df051857e75562f8b6568b266b3921eab8a59bdef7cca2c6798c826"
+  },
+  {
+    "path": "VERSION_AUDIT_v9.6.5.md",
+    "sha256": "65fbd529cb9dc710ac70bea9f08b80adfa14a3b264e09f3c397a30ef75987f88"
   },
   {
     "path": "VERSION_POLICY.md",
-    "sha256": "9411c14d403e09d696ac1325c0cd6ffbe4a083f96f6c2d37addda862e710b400"
+    "sha256": "5aefb8dcb8963ae0388ac46910331d0f750231fd4184f1446a7dbf7e90f0f4cc"
   },
   {
     "path": "apps-script/Code.gs",
-    "sha256": "897d9cd64873eee9ffb5dbd9b6e348a8f7e1a829ea327f179ebf32fb3b55fc87"
+    "sha256": "b7d3858698c2165a842403097ee156fa283e964bd38e40660f484070293a5964"
   },
   {
     "path": "apps-script/appsscript.json",
@@ -6501,15 +6513,15 @@
   },
   {
     "path": "distribution/DISTRIBUTION_POLICY.md",
-    "sha256": "890c394e3a5a26f0ca3255474148b3059011f729c3b64164fc56bfffcb049e29"
+    "sha256": "293571efef2ca7862ac240af404ff3baef0a72757c5c9e0b58c21bf009b0c9c0"
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "890c394e3a5a26f0ca3255474148b3059011f729c3b64164fc56bfffcb049e29"
+    "sha256": "49f21872a38be2389d7e8685011ae7fd48ca4f205e075068d4961f742149745b"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
-    "sha256": "24f84726bcbe0dca007b1af04e5d3b1f3069720c1617c76cf9e50a62cba0137f"
+    "sha256": "e04c53afaa19d01ee235c3688a0e78d37d8e7e8b33df84463f7d575aea32ed60"
   },
   {
     "path": "distribution/appsscript.json",
@@ -6700,12 +6712,12 @@
     "sha256": "a997ed7d3d932148e53d326455aa9ba590886dc1270b120731cd24469b253aae"
   },
   {
-    "path": "docs/daily-workflow/index.md",
-    "sha256": "b15344b77c83320624803171b9af513858018a21e9e26eadae7d482605a22969"
-  },
-  {
     "path": "docs/daily-workflow.md",
     "sha256": "e49fb76ec206de1c22dc117a2a75096490ea793b28d0bd8c26feaafdc5efbdec"
+  },
+  {
+    "path": "docs/daily-workflow/index.md",
+    "sha256": "b15344b77c83320624803171b9af513858018a21e9e26eadae7d482605a22969"
   },
   {
     "path": "docs/download.md",
@@ -6716,20 +6728,20 @@
     "sha256": "bfc42f8b49f3e1fa8a9e0c6cc52ac555b396e42b4b79c8ce74712ae6fabb9e20"
   },
   {
-    "path": "docs/faq/index.md",
-    "sha256": "c4edd348ff675a992460e04c6b5264fd9c45dc39fc0bc77a596604119285a967"
-  },
-  {
     "path": "docs/faq.md",
     "sha256": "fb8895bbeb5106b1e6ea587b54862e32f3887e693486a86fc8aaf7c8b53a8cd7"
   },
   {
-    "path": "docs/getting-started/index.md",
-    "sha256": "de8a1159c73ce595fc2dbec7be18628974c24e2527b5057538a08f5c2e3cf083"
+    "path": "docs/faq/index.md",
+    "sha256": "c4edd348ff675a992460e04c6b5264fd9c45dc39fc0bc77a596604119285a967"
   },
   {
     "path": "docs/getting-started.md",
     "sha256": "8908455958fb09919997b642de3396b3150a85b0200258e1e7c2ff2433fec22d"
+  },
+  {
+    "path": "docs/getting-started/index.md",
+    "sha256": "de8a1159c73ce595fc2dbec7be18628974c24e2527b5057538a08f5c2e3cf083"
   },
   {
     "path": "docs/google-cloud-api-guide.md",
@@ -6772,6 +6784,14 @@
     "sha256": "e26658f27c056eabb51cb1c1904201e2980ee9e971fd017c54860285581e9573"
   },
   {
+    "path": "docs/setup-guide.md",
+    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
+  },
+  {
+    "path": "docs/setup.html",
+    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
+  },
+  {
     "path": "docs/setup/article-db-foundation.md",
     "sha256": "c3f85876300981507686c5fb4c0aac18c3fb09c0524fa355766f3295e57462e3"
   },
@@ -6800,14 +6820,6 @@
     "sha256": "3debc2f280b85cb46865558a51dbbec09df0a38368bc55b089f78bd40923ec0e"
   },
   {
-    "path": "docs/setup-guide.md",
-    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
-  },
-  {
-    "path": "docs/setup.html",
-    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
-  },
-  {
     "path": "docs/spreadsheet-guide.md",
     "sha256": "6c089cbe99ff4104887698da7daea77a2c874590f1572c99cb23b2dfffaa023f"
   },
@@ -6818,6 +6830,14 @@
   {
     "path": "docs/todays-improvement.html",
     "sha256": "febaa74b6beb8d716a2cdf0c349f88414a32e69802d4f5244c7a032dc9e43599"
+  },
+  {
+    "path": "docs/troubleshooting.html",
+    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
+  },
+  {
+    "path": "docs/troubleshooting.md",
+    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/troubleshooting/common-errors.md",
@@ -6838,14 +6858,6 @@
   {
     "path": "docs/troubleshooting/urlfetch-auth.md",
     "sha256": "06482d76ef7657d8cf4a052cb3993def516933b7b22e1aa850e61758184802c7"
-  },
-  {
-    "path": "docs/troubleshooting.html",
-    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
-  },
-  {
-    "path": "docs/troubleshooting.md",
-    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/user-guide/data-list.md",
@@ -6876,12 +6888,12 @@
     "sha256": "8f3f80a57111dd820de9575dc412343ee7ee79153bf85be716b9ee83552f2c6d"
   },
   {
-    "path": "docs/user-guide/todays-improvement/index.md",
-    "sha256": "ca2c1a7470c3d201da9861849acfe59709698122d8ec4b6c91c7643713010140"
-  },
-  {
     "path": "docs/user-guide/todays-improvement.md",
     "sha256": "33608c8347948f51e3f1004f164412bda5ea59b5ba76ade16af7cfc28d4521e9"
+  },
+  {
+    "path": "docs/user-guide/todays-improvement/index.md",
+    "sha256": "ca2c1a7470c3d201da9861849acfe59709698122d8ec4b6c91c7643713010140"
   },
   {
     "path": "fixture_A000002.json",
@@ -7429,7 +7441,7 @@
   },
   {
     "path": "product/RELEASE_NOTES.md",
-    "sha256": "8cff91625086db91414b30758eacd4dd314e8f2a51a6ba1cc67a5649d33cca2e"
+    "sha256": "d718c097dae53daf6fef7a5f647082af3eb86f364c41907ee031840acb92cb97"
   },
   {
     "path": "product/Release/FILE_INVENTORY_v1.0.0-RC1.json",
@@ -7601,7 +7613,7 @@
   },
   {
     "path": "product/changelog.md",
-    "sha256": "8cff91625086db91414b30758eacd4dd314e8f2a51a6ba1cc67a5649d33cca2e"
+    "sha256": "d718c097dae53daf6fef7a5f647082af3eb86f364c41907ee031840acb92cb97"
   },
   {
     "path": "product/derivation-from-sims-core.md",
@@ -8770,6 +8782,14 @@
   {
     "path": "test_v964_prior.js",
     "sha256": "ee6585670d486b830f32be6acef8bfb3ef5e3c37518f60d6f99e09110cd572b6"
+  },
+  {
+    "path": "test_v965.js",
+    "sha256": "58f6ef7037057c613cb90b348a505a070e36f1b6546990b409b649b2d01a4f9b"
+  },
+  {
+    "path": "test_v965_prior.js",
+    "sha256": "8b77acd2634f7deca99a77bc80f131917e3f5af53391fd197a33070994ea7773"
   },
   {
     "path": "tests/M6_DOCTOR_COMPATIBILITY_REGRESSION.js",

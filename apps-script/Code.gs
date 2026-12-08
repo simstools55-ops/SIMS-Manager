@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.6.4
- * Release summary: v9.6.4 safe rediagnosis without mismatched history.
- * Base: v9.6.3 complete repository.
+ * Current version: 9.6.5
+ * Release summary: v9.6.5 observation completion triage.
+ * Base: v9.6.4 complete repository.
  */
 
-const SBM_VERSION = '9.6.4';
+const SBM_VERSION = '9.6.5';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -9325,7 +9325,7 @@ function sbmMonitoringLifecycleFromHistory_(h){
   var final=String(h['最終判定']||'').trim();
   var state=String(h['状態']||'').trim();
 
-  if(final==='改善完了')return 'COMPLETED';
+  if(sbmV965IsClosed_(final))return 'COMPLETED';
   if(final==='再改善必要')return 'REVIEW_REQUIRED';
   if(final==='経過観察中'||state==='モニター中')return 'ACTIVE';
   if(state==='完了'){
@@ -9780,6 +9780,25 @@ function sbmBuildFinalAssessment_(judgment, ctrDelta, posDelta, clickDelta, targ
 }
 
 
+function sbmV965NewFinalOutcome_(judgment, complete, metrics){
+  if(!complete)return '経過観察中';
+  var v=String(judgment||'').trim();
+  if(['変化小','データ不足','改善傾向'].indexOf(v)>=0){
+    metrics=metrics||{};
+    var b=Number(metrics.beforeImp),c=Number(metrics.currentImp),bc=Number(metrics.beforeClicks),cc=Number(metrics.currentClicks);
+    // Preserve review on substantial loss; do not infer stability from missing metrics.
+    if(![metrics.beforeImp,metrics.currentImp,metrics.beforeClicks,metrics.currentClicks].every(function(x){return x!==null&&x!==undefined&&x!==''&&isFinite(Number(x))&&Number(x)>=0;}))return sbmFinalImprovementOutcome_(v,true);
+    if((b>=20&&c<=b*0.5)||(bc>=5&&cc<=bc*0.5))return '再改善必要';
+    return '現状維持で完了';
+  }
+  return sbmFinalImprovementOutcome_(v,true);
+}
+function sbmV965IsClosed_(v){return v==='改善完了'||v==='現状維持で完了';}
+function sbmV965StoredOutcome_(stored,judgment,complete){
+  if(complete&&['現状維持で完了','再改善必要','改善完了'].indexOf(String(stored||'').trim())>=0)return String(stored).trim();
+  return sbmFinalImprovementOutcome_(judgment,complete);
+}
+
 function sbmFinalImprovementOutcome_(judgment, complete){
   // 利用者向け「最終判定」の正本。
   // 途中評価（改善/見直し候補など）をそのまま最終結論には使わない。
@@ -9834,7 +9853,7 @@ function sbmRecordTreatmentPerformance_(historyRow, judgment, measuredAt, metric
 
   var plan = sbmParseJsonObjectSafe_(historyRow['改善計画JSON']);
   var doctor = sbmFindDoctorCaseByHistoryId_(historyId);
-  var finalOutcome = sbmFinalImprovementOutcome_(judgment, true);
+  var finalOutcome = historyRow['最終判定'] || sbmFinalImprovementOutcome_(judgment, true);
   var record = {
     'PerformanceID': sbmId_('PERF'),
     '改善履歴ID': historyId,
@@ -9937,9 +9956,14 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
   if(hm['状態'])sh.getRange(target,hm['状態']).setValue(complete?'完了':'モニター中');
   if(complete){
     var final=sbmBuildFinalAssessment_(judgment,metrics.ctrDelta,metrics.posDelta,metrics.clickDelta,state.target);
-    var finalOutcome=sbmFinalImprovementOutcome_(judgment,true);
+    var finalOutcome=state.target===4?sbmV965NewFinalOutcome_(judgment,true,metrics):sbmFinalImprovementOutcome_(judgment,true);
+    if(finalOutcome==='現状維持で完了'){
+      final.summary='4週間の測定終了。'+(judgment==='データ不足'?'データ不足のため効果未確定。':'測定判定：'+judgment+'。')+' 現時点で追加処置不要と判断します。';
+      final.proposal='現状を維持し、通常の日次処理で状況を確認してください。';
+    }
+    historyRow['最終判定']=finalOutcome;
     if(hm['最終判定'])sh.getRange(target,hm['最終判定']).setValue(finalOutcome);
-    if(hm['モニター状態'])sh.getRange(target,hm['モニター状態']).setValue(finalOutcome==='改善完了'?'COMPLETED':'REVIEW_REQUIRED');
+    if(hm['モニター状態'])sh.getRange(target,hm['モニター状態']).setValue(sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED');
     if(hm['最終総括'])sh.getRange(target,hm['最終総括']).setValue(final.summary);
     if(hm['最終改善提案'])sh.getRange(target,hm['最終改善提案']).setValue(final.proposal);
     historyRow['最終総括']=final.summary;
@@ -9949,7 +9973,7 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
     if(hm['モニター状態'])sh.getRange(target,hm['モニター状態']).setValue('ACTIVE');
   }
 
-  return {recorded:true,count:n,target:state.target,complete:complete,observation:observation,extraJson:(n>4?String(current['追加測定JSON']||''):'')};
+  return {recorded:true,count:n,target:state.target,complete:complete,observation:observation,finalOutcome:complete?finalOutcome:'経過観察中',extraJson:(n>4?String(current['追加測定JSON']||''):'')};
 }
 
 
@@ -10167,7 +10191,7 @@ function sbmPrepareImprovementHistoryViewData_(){
           latest=weekJudge||latest;
         }
       }
-      var outcome=sbmFinalImprovementOutcome_(latest,count>=4);
+      var outcome=sbmV965StoredOutcome_(row[hm['最終判定']-1],latest,count>=4);
       finalValues.push([outcome]);
       if(String(row[hm['最終判定']-1]||'').trim()!==outcome)changed++;
     }
@@ -12593,9 +12617,9 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
           recordedCount++;
           if(rec.count<=4){h[(rec.count)+'回目測定日時']=now;h[(rec.count)+'週']=currentJudgment;h[(rec.count)+'回目SIMS寸評']=rec.observation;}
           else if(rec.extraJson){h['追加測定JSON']=rec.extraJson;}
-          h['最終判定']=sbmFinalImprovementOutcome_(currentJudgment,rec.complete);
+          h['最終判定']=rec.finalOutcome;
           h['状態']=rec.complete?'完了':'モニター中';
-          h['モニター状態']=rec.complete?(h['最終判定']==='改善完了'?'COMPLETED':'REVIEW_REQUIRED'):'ACTIVE';
+          h['モニター状態']=rec.complete?(sbmV965IsClosed_(h['最終判定'])?'COMPLETED':'REVIEW_REQUIRED'):'ACTIVE';
         }else{
           if(dueOverdue){try{sbmLog_('MeasurementCatchup','Warning','historyId='+String(h['改善履歴ID']||'')+', articleId='+String(h['ArticleID']||'')+', due='+Utilities.formatDate(due,'Asia/Tokyo','yyyy/M/d')+', reason='+String(rec.reason||'unknown'));}catch(ignoreCatchupLog){}}
           break;
@@ -12608,7 +12632,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
       }
     }
     var judgment=state.count>0?state.latestJudgment:'測定待ち';
-    var finalOutcome=sbmFinalImprovementOutcome_(judgment,state.complete);
+    var finalOutcome=sbmV965StoredOutcome_(h['最終判定'],judgment,state.complete);
     var rating=sbmEvaluateEffectResult_((judgment==='大きく改善'||judgment==='改善')?'成功':judgment==='改善傾向'?'改善傾向':(judgment==='見直し候補'||judgment==='元に戻す検討')?'要再改善':judgment,posDelta,ctrDelta,clickDelta);
     var latestDoctor=sbmLatestDoctorCaseFromIndex_(doctorCaseIndex,String(h['ArticleID']||''),String(h['記事URL']||''));
     var routeNow=String(h['改善経路']||'').trim();
@@ -12662,13 +12686,13 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
 
     // 旧データでも4回測定済みならライフサイクルを同期し、今回の表示判定に反映。
     if(state.complete){
-      var resolvedLife=(finalOutcome==='改善完了')?'COMPLETED':'REVIEW_REQUIRED';
+      var resolvedLife=sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED';
       if(String(h['モニター状態']||'')!==resolvedLife){
         try{sbmSetMonitoringLifecycleByHistoryId_(h['改善履歴ID'],resolvedLife);}catch(ignoreLifeSync){}
         h['モニター状態']=resolvedLife;
       }
       if(resolvedLife==='COMPLETED'){
-        if(aWork.indexOf('完了')<0)sbmMarkArticleMeasurementComplete_(h['ArticleID']);
+        if(aWork.indexOf('完了')<0)sbmMarkArticleMeasurementComplete_(h['ArticleID'],finalOutcome);
         return;
       }
       if(resolvedLife==='REVIEW_REQUIRED'){
@@ -12733,9 +12757,9 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
   return rows.length;
 }
 
-function sbmMarkArticleMeasurementComplete_(articleId){
+function sbmMarkArticleMeasurementComplete_(articleId,finalOutcome){
   if(!articleId)return false;
-  return sbmSetArticleWorkStateByIdentity_(String(articleId),'','✔️ 完了','改善効果確認完了',{reviewAfterDays:90});
+  return sbmSetArticleWorkStateByIdentity_(String(articleId),'','✔️ 完了',finalOutcome==='現状維持で完了'?'経過観察終了・追加処置不要':'改善効果確認完了',{reviewAfterDays:90});
 }
 
 
@@ -14807,7 +14831,7 @@ function sbmMigrateLegacyMonitoringLabels_(){
         finalVals.forEach(function(r,idx){
           var complete=stateValsForFinal.length?String(stateValsForFinal[idx][0]||'').trim()==='完了':false;
           var basis=week4Vals.length?String(week4Vals[idx][0]||'').trim():String(r[0]||'').trim();
-          var outcome=sbmFinalImprovementOutcome_(basis,complete);
+          var outcome=sbmV965StoredOutcome_(r[0],basis,complete);
           if(String(r[0]||'').trim()!==outcome){r[0]=outcome;finalChanged=true;}
         });
         if(finalChanged)finalRg.setValues(finalVals);
@@ -18312,7 +18336,7 @@ function sbmEffectMeasurementComplete_(effectRow){
       var life=sbmMonitoringLifecycleFromHistory_(histories[i]);
       if(life==='COMPLETED'||life==='REVIEW_REQUIRED'||life==='SUPERSEDED')return true;
       var final=String(histories[i]['最終判定']||'').trim();
-      if(final==='改善完了'||final==='再改善必要')return true;
+      if(sbmV965IsClosed_(final)||final==='再改善必要')return true;
       break;
     }
   }
@@ -18465,7 +18489,7 @@ function sbmEffectLifecycleState_(effectRow){
   }
 
   var visibleJudgment=String(effectRow['判定']||'').trim();
-  var reviewRequired=(finalOutcome==='再改善必要'||['見直し候補','要確認','変化小','要再診'].indexOf(visibleJudgment)>=0);
+  var reviewRequired=(!sbmV965IsClosed_(finalOutcome)&&(finalOutcome==='再改善必要'||['見直し候補','要確認','変化小','要再診'].indexOf(visibleJudgment)>=0));
   if(reviewRequired){
     // 同じ改善履歴IDに紐づくDoctor結果がMONITORなら、保存済み結果から追加観察へ復旧できる。
     if(doctorCode==='MONITORING' && String(doctor['治療アクション']||'').toUpperCase()==='MONITOR'){
@@ -18475,7 +18499,7 @@ function sbmEffectLifecycleState_(effectRow){
     return {code:'REVIEW_REQUIRED',label:'aDoctor再診が必要',finalOutcome:'再改善必要',reviewDate:'',doctor:linked?doctor:{},history:history};
   }
 
-  if(finalOutcome==='改善完了'){
+  if(sbmV965IsClosed_(finalOutcome)){
     return {code:'COMPLETED',label:'観察完了',finalOutcome:finalOutcome,reviewDate:'',doctor:linked?doctor:{},history:history};
   }
   if(doctorCode==='DOCTOR_NORMAL_CLOSE'){
@@ -18663,11 +18687,11 @@ function sbmProcessSelectedEffectAfterObservationWorker(){
   }
   if(life.code==='COMPLETED'){
     try{sbmSetMonitoringLifecycleByHistoryId_(rec['改善履歴ID'],'COMPLETED');}catch(ignoreLifeComplete){}
-    sbmMarkArticleMeasurementComplete_(String(rec['ArticleID']||''));
+    sbmMarkArticleMeasurementComplete_(String(rec['ArticleID']||''),life.finalOutcome);
     try{sh.getRange(row,sbmHeaderMap_(sh)['選択']).setValue(false);}catch(ignoreSel){}
     try{sbmRemoveOnlySelectedEffectRow_(sh,row);}catch(ignoreRemoveComplete){}
     try{sbmRefreshHome_();}catch(ignoreRefresh){}
-    sbmAlert_('経過観察終了',title+'\n\n所定の経過観察期間が終了し、改善完了と判定されています。\n現役の推移一覧から卒業し、改善履歴には記録を残します。');
+    sbmAlert_('経過観察終了',title+'\n\n所定の経過観察期間が終了し、追加処置不要と判定されています。\n現役の推移一覧から卒業し、改善履歴には記録を残します。');
     return {ok:true,message:'経過観察終了として処理しました。'};
   }
 
@@ -22070,7 +22094,7 @@ function sbmMigrateLegacyArticleWorkStates_(){
     else if(raw.indexOf('今日の改善')>=0){
       var id=ids.length?String(ids[i][0]||'').trim():'',u=urls.length?sbmNormalizeUrl_(urls[i][0]||''):'';
       var h=(id&&byId[id])||(u&&byUrl[u])||null,isRecheck=false;
-      if(h){var ms=sbmHistoryMeasurementState_(h),life=sbmMonitoringLifecycleFromHistory_(h),finalOutcome=sbmFinalImprovementOutcome_(String(ms.latestJudgment||''),!!ms.complete);isRecheck=!!(ms.complete&&life==='REVIEW_REQUIRED'&&finalOutcome!=='改善完了');}
+      if(h){var ms=sbmHistoryMeasurementState_(h),life=sbmMonitoringLifecycleFromHistory_(h),finalOutcome=sbmV965StoredOutcome_(h['最終判定'],String(ms.latestJudgment||''),!!ms.complete);isRecheck=!!(ms.complete&&life==='REVIEW_REQUIRED'&&!sbmV965IsClosed_(finalOutcome));}
       if(isRecheck){next='🔄 再診処置';reason='経過観察終了・aDoctor再診待ち';out.recheck++;}
       else{next='未着手';reason='旧「今日の改善」状態を通常候補へ復帰';out.unstarted++;}
     }
@@ -22144,7 +22168,7 @@ function sbmBackfillCompletedArticleReviewDates_(){
   var hm=sbmHeaderMap_(sh);if(!hm['作業状態']||!hm['最終改善完了日']||!hm['再評価予定日'])return {filled:0,skipped:0};
   var history=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[],latest=sbmLatestMonitoringHistories_(history),byId={},byUrl={};
   latest.forEach(function(h){
-    if(sbmMonitoringLifecycleFromHistory_(h)!=='COMPLETED'||String(h['最終判定']||'').trim()!=='改善完了')return;
+    if(sbmMonitoringLifecycleFromHistory_(h)!=='COMPLETED'||!sbmV965IsClosed_(String(h['最終判定']||'').trim()))return;
     var d=sbmParseDate_(h['4回目測定日時']);if(!d)return;
     var id=String(h['ArticleID']||'').trim(),u=sbmNormalizeUrl_(h['記事URL']||'');
     var rec={date:d};if(id)byId[id]=rec;if(u)byUrl[u]=rec;
