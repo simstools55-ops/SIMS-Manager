@@ -1,1 +1,1 @@
-v9.6.4: Fix safe rediagnosis when improvement history mismatches
+release(sbm): finalize v9.6.4 safe rediagnosis fix

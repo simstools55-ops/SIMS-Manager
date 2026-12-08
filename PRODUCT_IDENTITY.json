@@ -1,8 +1,8 @@
 {
   "product_name": "SIMS-Blog-Manager",
   "current_version": "9.6.4",
-  "release_status": "UAT_CANDIDATE",
-  "notes": "Local targeted tests passed; live UAT pending",
+  "release_status": "RELEASED",
+  "notes": "Operator approved distribution on 2026-12-08; local tests passed; detailed live UAT evidence and template synchronization not verified",
   "version": "9.6.4",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",

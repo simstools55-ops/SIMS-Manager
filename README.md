@@ -9,7 +9,7 @@
 - Product Version: `9.6.4`
 - Shared Version: `3.5.0`
 - Repository Type: `Product`
-- Release type: `UAT_CANDIDATE`
+- Release type: `RELEASED`
 - Edition model: Unified runtime license
 
 > Current release: SIMS Manager Product v9.6.4
