@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.6.3
- * Release summary: v9.6.3 guarded monitoring reconciliation, Tokyo date handling, native Home charts and detailed feedback preservation.
- * Base: v9.6.2 Update; v9.6.3 release candidate.
+ * Current version: 9.6.4
+ * Release summary: v9.6.4 safe rediagnosis without mismatched history.
+ * Base: v9.6.3 complete repository.
  */
 
-const SBM_VERSION = '9.6.3';
+const SBM_VERSION = '9.6.4';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -18491,8 +18491,9 @@ function sbmStartEffectAfterObservationFromToday_(record){
   var candidateId=String(record['候補ID']||'').trim();
   var historyId=String(record['historyId']||'').trim() || (candidateId.indexOf('OBS_END:')===0?candidateId.substring(8):'');
   var history=historyId?sbmDoctorFindHistoryByIdForSelectedEffect_(historyId):null;
-  if(!articleId&&history)articleId=String(history['ArticleID']||'').trim();
-  var article=sbmFindArticleDbByIdentity_(articleId,String(record['記事URL']||history&&history['記事URL']||''))||{};
+  if(!articleId&&!record['記事URL'])return sbmAlert_('経過観察終了後の処置','対象記事を特定できません。記事管理を確認してください。');
+  var article=sbmFindArticleDbByIdentity_(articleId,String(record['記事URL']||''))||{};
+  if((articleId && String(article['ArticleID']||'').trim()!==articleId)||(record['記事URL']&&sbmNormalizeUrl_(record['記事URL'])!==sbmNormalizeUrl_(article['記事URL']||'')))return sbmAlert_('経過観察終了後の処置','対象記事を特定できません。記事管理を確認してください。');
   var url=String(article['記事URL']||record['記事URL']||'').trim();
   articleId=articleId||String(article['ArticleID']||'').trim();
   if(!articleId)return sbmAlert_('経過観察終了後の処置','ArticleIDを取得できません。記事管理を確認してください。');
@@ -18512,7 +18513,8 @@ function sbmProcessEffectAfterObservationFromToday_(target){
   target=target||{};
   var article=sbmFindArticleDbByIdentity_(String(target.articleId||''),String(target.url||''));
   if(!article)throw new Error('記事管理に対応する記事が見つかりません。');
-  var articleId=String(article['ArticleID']||target.articleId||'').trim(),url=String(article['記事URL']||target.url||'').trim();
+  var articleId=String(article['ArticleID']||'').trim(),url=String(article['記事URL']||'').trim();
+  if(!articleId || (target.articleId && String(target.articleId).trim()!==articleId) || (target.url && sbmNormalizeUrl_(target.url)!==sbmNormalizeUrl_(url)))throw new Error('対象記事を特定できません。記事管理を確認してください。');
   if(!url)throw new Error('ArticleIDから記事URLを解決できません。記事管理の記事URLを確認してください。');
   var history=target.historyId?sbmDoctorFindHistoryByIdForSelectedEffect_(target.historyId):null;
   // 履歴IDが解決できない場合は空の履歴として扱い、記事の現況で再診する。
@@ -18530,7 +18532,8 @@ function sbmProcessEffectAfterObservationFromToday_(target){
     var historyUrl=sbmNormalizeUrl_(history['記事URL']||'');
     var currentUrl=sbmNormalizeUrl_(url);
     if((historyArticleId&&historyArticleId!==currentArticleId)||(historyUrl&&historyUrl!==currentUrl)||(!historyArticleId&&!historyUrl)){
-      throw new Error('改善履歴が対象記事と一致しません。記事管理と改善履歴を確認してください。');
+      // 不一致の履歴を依頼・保存処理に渡さず、現況で再診する。
+      history={};
     }
   }else{
     history={};

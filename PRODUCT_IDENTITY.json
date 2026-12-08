@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.6.3",
-  "release_status": "RELEASED",
-  "notes": "Full operational UAT passed; distribution template sync and other edition live retests pending",
-  "version": "9.6.3",
+  "current_version": "9.6.4",
+  "release_status": "UAT_CANDIDATE",
+  "notes": "Local targeted tests passed; live UAT pending",
+  "version": "9.6.4",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.6.3",
-  "development_baseline": "9.6.2"
+  "starter_display_version": "9.6.4",
+  "development_baseline": "9.6.3"
 }

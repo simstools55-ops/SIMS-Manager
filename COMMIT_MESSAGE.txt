@@ -1,1 +1,1 @@
-Release candidate v9.6.3
+v9.6.4: Fix safe rediagnosis when improvement history mismatches
