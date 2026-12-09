@@ -9,7 +9,7 @@
   },
   {
     "path": "APPLY-INSTRUCTIONS.md",
-    "sha256": "0c83c8db90997d3ebba57d4ffe1e852e985a83dbb0d082b78b5f56123f4ffb85"
+    "sha256": "eb25a8c3854873c6b80a39d199d77a15aec8f3f243e2392988792bb28341cca1"
   },
   {
     "path": "APPLY-v5.14.10.md",
@@ -49,7 +49,7 @@
   },
   {
     "path": "CHANGELOG.md",
-    "sha256": "c88bbf58d9d75c300c0e86ba9aa3e2187f51c174d8aa7121713ae97ec595c5b4"
+    "sha256": "2e13879f55514558b0efebc32992c53d43675c8ad451d882977b132fca4777df"
   },
   {
     "path": "CLEANUP_AUDIT_v9.3.0.md",
@@ -57,7 +57,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "0980c9b99a3031bddb507a491e3955deabee21e2e6103518be563ff0987ce719"
+    "sha256": "8bc8627922a034555b0c9a3ede2fec71f754b8348a510f7f4ebc54e71cdf55e2"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -78,6 +78,10 @@
   {
     "path": "GITHUB-COMMIT-v9.1.29.txt",
     "sha256": "1a2c32b6835b510fab580435b73d76b2d0bf5e97f0be92206509ebc08593a839"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.6.6.txt",
+    "sha256": "8bc8627922a034555b0c9a3ede2fec71f754b8348a510f7f4ebc54e71cdf55e2"
   },
   {
     "path": "GITHUB-RELEASE-NOTES-v6.1.42.md",
@@ -1661,7 +1665,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "03fefe7157128784409d9fa43359b86626d0b6db67f4c55ce14b538578d9e3f6"
+    "sha256": "e059e1708b9d6f2b530b81dddf86ade0313999b52a2f1ef5bbf17d31a5754b6d"
   },
   {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
@@ -1853,7 +1857,7 @@
   },
   {
     "path": "README-FIRST.md",
-    "sha256": "49f21872a38be2389d7e8685011ae7fd48ca4f205e075068d4961f742149745b"
+    "sha256": "61a28ebe607987fc9cc83c81129f6c0b0ff172c3ac0c6f280574bf593c5ee63e"
   },
   {
     "path": "README-RC8.17.txt",
@@ -1989,11 +1993,11 @@
   },
   {
     "path": "README.md",
-    "sha256": "21528852da3ec2592692e24b4e6891b62f7eda87709a4ce54dcb8b7eb5864ac3"
+    "sha256": "cb92188f5eb1ff0ee20a745b2845fe2b768154134e23711b4dcc62a604e53626"
   },
   {
     "path": "README.txt",
-    "sha256": "3463f21fd718b7429081a02c0dd49cca38d1f53b7d48698cd61bd2d55ce09272"
+    "sha256": "323fcf7954500fbdf35c6bf8650ad016d24c81c543a49c80d947bf7516d3d27c"
   },
   {
     "path": "REGRESSION_v9.6.1.md",
@@ -2014,6 +2018,10 @@
   {
     "path": "REGRESSION_v9.6.5.md",
     "sha256": "1c61615ecf5831754dac9cf3b8b1e0024647424610fa7fbd8524f423d414a48d"
+  },
+  {
+    "path": "REGRESSION_v9.6.6.md",
+    "sha256": "e41bfdbf93cc469240e038a1193af802ef5caa5bdbf7f72e50e6305648f15b4c"
   },
   {
     "path": "RELEASE-AUDIT-v5.15.0.txt",
@@ -2770,6 +2778,10 @@
   {
     "path": "RELEASE-NOTES-v9.2.99.md",
     "sha256": "e7e87c92e1528142038fedf08e1bbe0611133a18dda6c14fef6a97f6645d225b"
+  },
+  {
+    "path": "RELEASE-NOTES-v9.6.6.md",
+    "sha256": "e628375d5e906eb88efba0a36d42e0b21c33d0b540526432370c97ef546b9d7a"
   },
   {
     "path": "RELEASE_NOTES-v5.10.1.md",
@@ -5604,6 +5616,10 @@
     "sha256": "1c61615ecf5831754dac9cf3b8b1e0024647424610fa7fbd8524f423d414a48d"
   },
   {
+    "path": "RELEASE_NOTES_v9.6.6.md",
+    "sha256": "e628375d5e906eb88efba0a36d42e0b21c33d0b540526432370c97ef546b9d7a"
+  },
+  {
     "path": "RELEASE_STATUS_v9.6.3.md",
     "sha256": "0e81b9a34c60a3705687b58907de243c125fb8c1aa2f4f68ce3425201212b3f0"
   },
@@ -5662,6 +5678,10 @@
   {
     "path": "SHA256SUMS-v6.1.26.txt",
     "sha256": "927e7d75dba2202dc294f86b3b80cbb3db48d6123731aacc42627953371b2c29"
+  },
+  {
+    "path": "SHA256SUMS.txt",
+    "sha256": "16e3a793db3a9d8f2411b70ce0d05033c1f94648d8ffb0f037b2fc5d89972cae"
   },
   {
     "path": "SHARED_VERSION",
@@ -5837,7 +5857,7 @@
   },
   {
     "path": "VERSION",
-    "sha256": "c6f4f9428191d17a647b6618417ee6692d2daf413344cef855e0d56305e0daec"
+    "sha256": "50dd30ce109b15bd021ac80b14134000429128910f5a2e54030f476f116ac51a"
   },
   {
     "path": "VERSION-AUDIT-v5.10.1.md",
@@ -6252,12 +6272,16 @@
     "sha256": "65fbd529cb9dc710ac70bea9f08b80adfa14a3b264e09f3c397a30ef75987f88"
   },
   {
+    "path": "VERSION_AUDIT_v9.6.6.md",
+    "sha256": "28ff0a927cda70180a37484bde8f640d84f7251dbbc2066d673ffae41cc6277e"
+  },
+  {
     "path": "VERSION_POLICY.md",
-    "sha256": "5aefb8dcb8963ae0388ac46910331d0f750231fd4184f1446a7dbf7e90f0f4cc"
+    "sha256": "6dab70b6e7df30aeca090e28767283f7edabec710dded1b3fd9299eb9bb393fb"
   },
   {
     "path": "apps-script/Code.gs",
-    "sha256": "b7d3858698c2165a842403097ee156fa283e964bd38e40660f484070293a5964"
+    "sha256": "3ce89fb4ae2e861538dd382404d9eaf22d710c9c82fc7c3a14847cb9b97e4c30"
   },
   {
     "path": "apps-script/appsscript.json",
@@ -6513,15 +6537,15 @@
   },
   {
     "path": "distribution/DISTRIBUTION_POLICY.md",
-    "sha256": "293571efef2ca7862ac240af404ff3baef0a72757c5c9e0b58c21bf009b0c9c0"
+    "sha256": "cc38252b941f420b21ac7c2ee5b3d73b04beba20518b627ffa81091bec28a41f"
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "49f21872a38be2389d7e8685011ae7fd48ca4f205e075068d4961f742149745b"
+    "sha256": "61a28ebe607987fc9cc83c81129f6c0b0ff172c3ac0c6f280574bf593c5ee63e"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
-    "sha256": "e04c53afaa19d01ee235c3688a0e78d37d8e7e8b33df84463f7d575aea32ed60"
+    "sha256": "26a4ab4d0300412e4f4c619302b9a07c67a496ce5711d2d43e667bc5a79dd3d3"
   },
   {
     "path": "distribution/appsscript.json",
@@ -6712,12 +6736,12 @@
     "sha256": "a997ed7d3d932148e53d326455aa9ba590886dc1270b120731cd24469b253aae"
   },
   {
-    "path": "docs/daily-workflow.md",
-    "sha256": "e49fb76ec206de1c22dc117a2a75096490ea793b28d0bd8c26feaafdc5efbdec"
-  },
-  {
     "path": "docs/daily-workflow/index.md",
     "sha256": "b15344b77c83320624803171b9af513858018a21e9e26eadae7d482605a22969"
+  },
+  {
+    "path": "docs/daily-workflow.md",
+    "sha256": "e49fb76ec206de1c22dc117a2a75096490ea793b28d0bd8c26feaafdc5efbdec"
   },
   {
     "path": "docs/download.md",
@@ -6728,20 +6752,20 @@
     "sha256": "bfc42f8b49f3e1fa8a9e0c6cc52ac555b396e42b4b79c8ce74712ae6fabb9e20"
   },
   {
-    "path": "docs/faq.md",
-    "sha256": "fb8895bbeb5106b1e6ea587b54862e32f3887e693486a86fc8aaf7c8b53a8cd7"
-  },
-  {
     "path": "docs/faq/index.md",
     "sha256": "c4edd348ff675a992460e04c6b5264fd9c45dc39fc0bc77a596604119285a967"
   },
   {
-    "path": "docs/getting-started.md",
-    "sha256": "8908455958fb09919997b642de3396b3150a85b0200258e1e7c2ff2433fec22d"
+    "path": "docs/faq.md",
+    "sha256": "fb8895bbeb5106b1e6ea587b54862e32f3887e693486a86fc8aaf7c8b53a8cd7"
   },
   {
     "path": "docs/getting-started/index.md",
     "sha256": "de8a1159c73ce595fc2dbec7be18628974c24e2527b5057538a08f5c2e3cf083"
+  },
+  {
+    "path": "docs/getting-started.md",
+    "sha256": "8908455958fb09919997b642de3396b3150a85b0200258e1e7c2ff2433fec22d"
   },
   {
     "path": "docs/google-cloud-api-guide.md",
@@ -6784,14 +6808,6 @@
     "sha256": "e26658f27c056eabb51cb1c1904201e2980ee9e971fd017c54860285581e9573"
   },
   {
-    "path": "docs/setup-guide.md",
-    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
-  },
-  {
-    "path": "docs/setup.html",
-    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
-  },
-  {
     "path": "docs/setup/article-db-foundation.md",
     "sha256": "c3f85876300981507686c5fb4c0aac18c3fb09c0524fa355766f3295e57462e3"
   },
@@ -6820,6 +6836,14 @@
     "sha256": "3debc2f280b85cb46865558a51dbbec09df0a38368bc55b089f78bd40923ec0e"
   },
   {
+    "path": "docs/setup-guide.md",
+    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
+  },
+  {
+    "path": "docs/setup.html",
+    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
+  },
+  {
     "path": "docs/spreadsheet-guide.md",
     "sha256": "6c089cbe99ff4104887698da7daea77a2c874590f1572c99cb23b2dfffaa023f"
   },
@@ -6830,14 +6854,6 @@
   {
     "path": "docs/todays-improvement.html",
     "sha256": "febaa74b6beb8d716a2cdf0c349f88414a32e69802d4f5244c7a032dc9e43599"
-  },
-  {
-    "path": "docs/troubleshooting.html",
-    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
-  },
-  {
-    "path": "docs/troubleshooting.md",
-    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/troubleshooting/common-errors.md",
@@ -6858,6 +6874,14 @@
   {
     "path": "docs/troubleshooting/urlfetch-auth.md",
     "sha256": "06482d76ef7657d8cf4a052cb3993def516933b7b22e1aa850e61758184802c7"
+  },
+  {
+    "path": "docs/troubleshooting.html",
+    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
+  },
+  {
+    "path": "docs/troubleshooting.md",
+    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/user-guide/data-list.md",
@@ -6888,12 +6912,12 @@
     "sha256": "8f3f80a57111dd820de9575dc412343ee7ee79153bf85be716b9ee83552f2c6d"
   },
   {
-    "path": "docs/user-guide/todays-improvement.md",
-    "sha256": "33608c8347948f51e3f1004f164412bda5ea59b5ba76ade16af7cfc28d4521e9"
-  },
-  {
     "path": "docs/user-guide/todays-improvement/index.md",
     "sha256": "ca2c1a7470c3d201da9861849acfe59709698122d8ec4b6c91c7643713010140"
+  },
+  {
+    "path": "docs/user-guide/todays-improvement.md",
+    "sha256": "33608c8347948f51e3f1004f164412bda5ea59b5ba76ade16af7cfc28d4521e9"
   },
   {
     "path": "fixture_A000002.json",
@@ -8789,7 +8813,11 @@
   },
   {
     "path": "test_v965_prior.js",
-    "sha256": "8b77acd2634f7deca99a77bc80f131917e3f5af53391fd197a33070994ea7773"
+    "sha256": "532241090a85905c702bcec8a66cbba63883a09dffdf098595381de2eb411782"
+  },
+  {
+    "path": "test_v966.js",
+    "sha256": "bb0d789e8c4b5eb2c5f5ed5140f8b3c49112a76a31c7c1ebe4204e4d2a887fec"
   },
   {
     "path": "tests/M6_DOCTOR_COMPATIBILITY_REGRESSION.js",

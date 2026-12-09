@@ -4,7 +4,7 @@ const ctx={console,Date,JSON,Utilities:{formatDate:(d,tz,fmt)=>{let p=new Intl.D
 vm.createContext(ctx);vm.runInContext(source,ctx,{timeout:10000});
 ctx.Session={getScriptTimeZone:()=>"Asia/Tokyo"};
 let count=0;function test(name,fn){fn();console.log('PASS '+name);count++;}
-test('v9.6.5 version',()=>assert.equal(vm.runInContext('SBM_VERSION',ctx),'9.6.5'));
+test('v9.6.6 version',()=>assert.equal(vm.runInContext('SBM_VERSION',ctx),'9.6.6'));
 test('H1 and Japanese metadata alias',()=>{assert.equal(ctx.sbmFeedbackChangeKey_('h1'),'article_title');assert.equal(ctx.sbmFeedbackChangeKey_('SEOタイトル'),'seo_title');assert.equal(ctx.sbmFeedbackChangeKey_('メタディスクリプション'),'description')});
 test('feedback extraction and change summary',()=>{let x=ctx.sbmNormalizeImprovementFeedback_(JSON.stringify({format:'SIMS_FEEDBACK_V2',article_id:'A000024',publication_result:{public_ok_changes:[{target:'h1',after:'新H1',reason:'検索意図'},{target:'seo_title',after:'SEO見出し'},{target:'meta_description',after:'概要'}]},new_values:{},completed_at:'2026-12-05'}));assert.equal(x.new_values.article_title,'新H1');assert.equal(x.new_values.seo_title,'SEO見出し');assert.equal(x.new_values.description,'概要');assert.equal(x.summary,'検索意図')});
 function sheet(rows){return {getDataRange:()=>({getDisplayValues:()=>rows.map(x=>x.slice()),getValues:()=>rows.map(x=>x.slice())})};}

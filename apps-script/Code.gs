@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.6.5
- * Release summary: v9.6.5 observation completion triage.
- * Base: v9.6.4 complete repository.
+ * Current version: 9.6.6
+ * Release summary: v9.6.6 scheduled Doctor reviews.
+ * Base: v9.6.5 complete repository.
  */
 
-const SBM_VERSION = '9.6.5';
+const SBM_VERSION = '9.6.6';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;

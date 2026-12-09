@@ -18,6 +18,7 @@ EDITION_POLICY-v6.6.0.md
 EDITION_POLICY.md
 GITHUB-COMMIT-v9.1.27.txt
 GITHUB-COMMIT-v9.1.29.txt
+GITHUB-COMMIT-v9.6.6.txt
 GITHUB-RELEASE-NOTES-v6.1.42.md
 GITHUB-RELEASE-NOTES-v6.1.43.md
 GITHUB-RELEASE-NOTES-v6.2.0.md
@@ -502,6 +503,7 @@ REGRESSION_v9.6.2.md
 REGRESSION_v9.6.3.md
 REGRESSION_v9.6.4.md
 REGRESSION_v9.6.5.md
+REGRESSION_v9.6.6.md
 RELEASE-AUDIT-v5.15.0.txt
 RELEASE-AUDIT-v5.16.0.txt
 RELEASE-AUDIT-v5.16.1.txt
@@ -691,6 +693,7 @@ RELEASE-NOTES-v9.2.105.md
 RELEASE-NOTES-v9.2.97.md
 RELEASE-NOTES-v9.2.98.md
 RELEASE-NOTES-v9.2.99.md
+RELEASE-NOTES-v9.6.6.md
 RELEASE_NOTES-v5.10.1.md
 RELEASE_NOTES-v5.10.2.md
 RELEASE_NOTES-v5.10.3.md
@@ -1399,6 +1402,7 @@ RELEASE_NOTES_v9.6.2.md
 RELEASE_NOTES_v9.6.3.md
 RELEASE_NOTES_v9.6.4.md
 RELEASE_NOTES_v9.6.5.md
+RELEASE_NOTES_v9.6.6.md
 RELEASE_STATUS_v9.6.3.md
 REPOSITORY_REBUILD_v9.6.3.md
 REVENUE_FIRST_IMPROVEMENT_POLICY.md
@@ -1414,6 +1418,7 @@ SHA256-v5.23.0.txt
 SHA256SUMS-v5.18.3.txt
 SHA256SUMS-v5.18.4.txt
 SHA256SUMS-v6.1.26.txt
+SHA256SUMS.txt
 SHARED_VERSION
 SIDEBAR_MENU_PARITY_AUDIT_v9.3.43.md
 STATIC-AUDIT-v6.6.0-FINAL.txt
@@ -1561,6 +1566,7 @@ VERSION_AUDIT_v9.6.2.md
 VERSION_AUDIT_v9.6.3.md
 VERSION_AUDIT_v9.6.4.md
 VERSION_AUDIT_v9.6.5.md
+VERSION_AUDIT_v9.6.6.md
 VERSION_POLICY.md
 apps-script/Code.gs
 apps-script/appsscript.json
@@ -1676,14 +1682,14 @@ docs/admin/template-url-setup.md
 docs/assets/stylesheets/extra.css
 docs/claude/sims-feedback-v1-prompt.md
 docs/compatibility_checklist.md
-docs/daily-workflow.md
 docs/daily-workflow/index.md
+docs/daily-workflow.md
 docs/download.md
 docs/error_codes.md
-docs/faq.md
 docs/faq/index.md
-docs/getting-started.md
+docs/faq.md
 docs/getting-started/index.md
+docs/getting-started.md
 docs/google-cloud-api-guide.md
 docs/google-spreadsheet-template.md
 docs/home-dashboard.md
@@ -1694,8 +1700,6 @@ docs/index.md
 docs/logs-effectiveness.html
 docs/release-notes/index.md
 docs/search-console-setup.md
-docs/setup-guide.md
-docs/setup.html
 docs/setup/article-db-foundation.md
 docs/setup/authorization.md
 docs/setup/google-cloud-api.md
@@ -1703,16 +1707,18 @@ docs/setup/index.md
 docs/setup/initial-setup.md
 docs/setup/project-number.md
 docs/setup/search-console-test.md
+docs/setup-guide.md
+docs/setup.html
 docs/spreadsheet-guide.md
 docs/styles.css
 docs/todays-improvement.html
-docs/troubleshooting.html
-docs/troubleshooting.md
 docs/troubleshooting/common-errors.md
 docs/troubleshooting/empty-queue.md
 docs/troubleshooting/error-403.md
 docs/troubleshooting/index.md
 docs/troubleshooting/urlfetch-auth.md
+docs/troubleshooting.html
+docs/troubleshooting.md
 docs/user-guide/data-list.md
 docs/user-guide/effectiveness.md
 docs/user-guide/improvement-brief.md
@@ -1720,8 +1726,8 @@ docs/user-guide/improvement-log.md
 docs/user-guide/in-progress.md
 docs/user-guide/menu.md
 docs/user-guide/process-status.md
-docs/user-guide/todays-improvement.md
 docs/user-guide/todays-improvement/index.md
+docs/user-guide/todays-improvement.md
 fixture_A000002.json
 fixture_A000025.json
 integration/SBM_BATCH_INTEGRATION.md
@@ -2196,6 +2202,7 @@ test_v964.js
 test_v964_prior.js
 test_v965.js
 test_v965_prior.js
+test_v966.js
 tests/M6_DOCTOR_COMPATIBILITY_REGRESSION.js
 tests/M6_IDENTITY_AND_HANDOFF_REGRESSION.js
 tests/MULTI_WRITER_HANDOFF_RESUME_REGRESSION.js
