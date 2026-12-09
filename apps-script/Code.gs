@@ -745,6 +745,9 @@ function sbmRunDailyFinalizeStageFromDialog() {
       articleRows:sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB)||[],
       histories:sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[]
     };
+    // v9.6.6: Doctor's explicit deferred review is independent of weekly measurement.
+    // Reconcile before rebuilding Today's Improvement; repeated STEP3 is idempotent.
+    var scheduledReviews=sbmV966ActivateScheduledReviews_(step3Shared,new Date());
     step3Shared.latestMonitoring=sbmLatestMonitoringHistories_(step3Shared.histories);
     step3Shared.observationEndedCandidates=sbmObservationEndedTodayCandidates_(step3Shared);
     var step3SharedSec=sbmSecondsSince_(tShared3);
@@ -32249,4 +32252,57 @@ function sbmV963PlaceRank_(home,data,count,props){
   home.getImages().filter(function(x){return String(x.getAltTextTitle()||'')===marker;}).forEach(function(x){x.remove();});
   props.deleteProperty('SBM_HOME_RANK_SIGNATURE_V942');
   console.log('SBM_V963_RANK_NATIVE '+JSON.stringify({rows:count,objectVerified:true,visualVerified:false}));
+}
+
+/** v9.6.6: ISO/Japanese calendar date only. Never interpret a duration as a date. */
+function sbmV966ReviewDay_(value){
+  if(value instanceof Date && !isNaN(value.getTime()))return Utilities.formatDate(value,SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
+  var s=String(value||'').trim();
+  var m=s.match(/^(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})(?:日)?(?:[ T].*)?$/);
+  if(!m)return '';
+  var y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);
+  var dt=new Date(Date.UTC(y,mo-1,d));
+  return dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d?m[1]+('0'+mo).slice(-2)+('0'+d).slice(-2):'';
+}
+function sbmV966ReviewEligible_(article,history,doctor,nowDay){
+  article=article||{};history=history||{};doctor=doctor||{};
+  var work=sbmNormalizeWorkState_(article['作業状態']||'');
+  // Never override urgent, active or already-queued work.
+  if(work!=='✔️ 完了')return false;
+  if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|noindex/i.test(String(article['管理フラグ']||'')+' '+String(article['記事ステータス']||'')))return false;
+  if(!String(history['改善履歴ID']||'').trim() ||
+     String(history['改善履歴ID']||'').trim()!==String(doctor['改善履歴ID']||'').trim())return false;
+  if(!sbmV965IsClosed_(String(history['最終判定']||'').trim()))return false;
+  var code=String(doctor['状態コード']||'').toUpperCase(),action=String(doctor['治療アクション']||'').toUpperCase();
+  var raw=String(doctor['Doctor結果JSON']||'');
+  var parsed={};try{parsed=JSON.parse(raw)||{};}catch(ignore){}
+  var source=String(parsed.treatment_plan&&parsed.treatment_plan.action||parsed.reexamination&&parsed.reexamination.action||'').toUpperCase();
+  // An explicit review date alone is not enough: it must be a deferred Doctor case.
+  if(!(/WAIT|MONITOR/.test(action)||/WAIT|MONITOR/.test(source)||code==='MONITORING'))return false;
+  if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code))return false;
+  var due=sbmV966ReviewDay_(doctor['再診予定日']);
+  return !!(due&&nowDay&&due<=nowDay);
+}
+function sbmV966ActivateScheduledReviews_(snapshot,now){
+  snapshot=snapshot||{};
+  var articles=snapshot.articleRows||[],histories=snapshot.histories||[];
+  var cases=sbmRowsAsObjects_(SBM_SHEETS.DOCTOR_CASES)||[];
+  var today=Utilities.formatDate(now||new Date(),SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
+  var latestHistory={},latestCase={};
+  histories.forEach(function(h){var id=String(h['ArticleID']||'').trim();if(id)latestHistory[id]=h;});
+  cases.forEach(function(c){
+    var id=String(c['記事ID']||'').trim();if(!id||sbmDoctorIsSupersededCaseCode_(c['状態コード']))return;
+    var t=sbmParseDate_(c['更新日時']||c['作成日時']||'');
+    var stamp=t?t.getTime():0;
+    if(!latestCase[id]||stamp>=latestCase[id].stamp)latestCase[id]={record:c,stamp:stamp};
+  });
+  var count=0;
+  articles.forEach(function(a){
+    var id=String(a['ArticleID']||'').trim(),h=latestHistory[id],entry=latestCase[id];
+    if(!id||!h||!entry||!sbmV966ReviewEligible_(a,h,entry.record,today))return;
+    if(sbmSetArticleWorkStateByIdentity_(id,String(a['記事URL']||''),'🔄 再診処置','aDoctor指定再診予定日到達')){
+      a['作業状態']='🔄 再診処置';count++;
+    }
+  });
+  return count;
 }

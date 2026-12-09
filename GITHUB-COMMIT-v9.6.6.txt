@@ -1,0 +1,7 @@
+fix(sbm): activate deferred aDoctor reviews on daily STEP3 (v9.6.6)
+
+- Honor explicit Doctor review dates after due date, including missed daily runs
+- Require exact current improvement history linkage and closed measurement outcome
+- Keep urgent/active work protected; prevent repeat queue activation
+- Reuse existing Today Improvement reexamination workflow without new sheets or menus
+- Preserve v9.6.5 stable completion and aDoctor v2.0.10 unchanged
