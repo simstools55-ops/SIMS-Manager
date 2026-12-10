@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.7.0",
+  "current_version": "9.7.1",
   "release_status": "PRODUCT_DISTRIBUTION",
-  "notes": "Verification status: REGRESSION_v9.7.0.md",
-  "version": "9.7.0",
+  "notes": "Verification status: REGRESSION_v9.7.1.md",
+  "version": "9.7.1",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.7.0",
-  "development_baseline": "9.6.9"
+  "starter_display_version": "9.7.1",
+  "development_baseline": "9.7.0"
 }

@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.7.0
- * Release summary: v9.7.0 product distribution; v9.6.9 review reconciliation retained.
+ * Current version: 9.7.1
+ * Release summary: v9.7.1 user confirmation compatibility and Today completion sync.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.7.0';
+const SBM_VERSION = '9.7.1';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -22727,7 +22727,13 @@ function sbmDoctorVerifyCloseMonitoring_(caseId,articleId,articleUrl,historyId){
 
 function sbmDoctorUserTreatmentActions_(doctor){
   var actions=doctor&&doctor.treatment_plan&&doctor.treatment_plan.actions;
-  return (Array.isArray(actions)?actions:[]).filter(function(a){return a&&typeof a==='object'&&String(a.owner||'').trim().toUpperCase()==='USER'&&typeof a.action==='string'&&a.action.trim();});
+  var out=(Array.isArray(actions)?actions:[]).filter(function(a){return a&&typeof a==='object'&&String(a.owner||'').trim().toUpperCase()==='USER'&&typeof a.action==='string'&&a.action.trim();});
+  var h=doctor&&doctor.workflow_handoff||{}, u=doctor&&doctor.user_confirmation||{};
+  if(String(h.next_action||'').toUpperCase()!=='USER_CONFIRMATION'||u.required===false)return out;
+  var item=typeof u.item==='string'?u.item.trim():'', text=typeof h.user_confirmation_text==='string'?h.user_confirmation_text.trim():'';
+  if(!out.length&&(item||text))out.push({owner:'USER',action:item||text,branches:u.branches,confirmation_text:item?text:''});
+  if(!out.length&&Array.isArray(actions))actions.forEach(function(a){if(typeof a==='string'&&/^\s*(?:利用者|ユーザー|USER)(?:が|は|：|:|\s)/i.test(a))out.push({owner:'USER',action:a.trim()});});
+  return out;
 }
 function sbmDoctorUserTreatmentMonitor_(doctor){
   var h=doctor&&doctor.workflow_handoff||{};
@@ -22748,7 +22754,7 @@ function sbmDoctorUserConfirmationSpec_(doctor,n){
   if(!handoffItems.length&&singularItem)handoffItems=[{item:singularItem}];
   var userActions=sbmDoctorUserTreatmentActions_(doctor);
   var treatmentItems=userActions.length>0&&(!handoffItems.length||sbmDoctorUserTreatmentMonitor_(doctor));
-  if(treatmentItems)handoffItems=handoffItems.concat(userActions.map(function(a){return {item:a.action.trim()+(a.target_url?'（対象：'+a.target_url+'）':'')+(a.timing?'（時期：'+a.timing+'）':''),branches:a.branches};}));
+  if(treatmentItems)handoffItems=handoffItems.concat(userActions.map(function(a){return {item:a.action.trim()+(a.target_url?'（対象：'+a.target_url+'）':'')+(a.timing?'（時期：'+a.timing+'）':''),branches:a.branches,confirmation_text:a.confirmation_text};}));
   var action=String(req.action_for_sbm||req.action||'').trim();
   var reason=String(req.reason||'').trim();
   var target=String(req.target_url||doctor&&doctor.article_url||'').trim();
@@ -22804,8 +22810,9 @@ function sbmDoctorUserConfirmationSpec_(doctor,n){
   if(treatmentItems){
     instruction=handoffItems.map(function(x,i){
       var lines=[(i+1)+'. '+String(x.item||'')],b=x.branches;
+      if(x.confirmation_text&&x.confirmation_text!==x.item)lines.push(String(x.confirmation_text));
       if(b&&typeof b==='object'&&!Array.isArray(b))Object.keys(b).forEach(function(k){
-        if(typeof b[k]==='string'&&b[k].trim())lines.push('   ・'+(k==='INDEXED'?'登録済みの場合':k==='NOT_INDEXED'?'未登録の場合':k)+'：'+b[k]);
+        if(typeof b[k]==='string'&&b[k].trim())lines.push('   ・'+(k==='INDEXED'?'登録済みの場合':k==='NOT_INDEXED'?'未登録の場合':k==='CANONICAL_MISMATCH'?'正規URLが異なる場合':k)+'：'+b[k]);
       });
       ['if_redirects','if_displays','if_toko_travel','if_xsrv','if_not_indexed','if_normal','if_abnormal'].forEach(function(k){if(x[k])lines.push('   ・'+k+'：'+String(x[k]));});
       return lines.join('\n');
@@ -22891,13 +22898,14 @@ function sbmDoctorRegisterUserConfirmationAndBuildFollowUp(caseId,resultCode,raw
       if(articleUrl&&sbmNormalizeUrl_(articleUrl)!==sbmNormalizeUrl_(doctor.article_url||''))throw new Error('診断結果の記事URLが一致しません。');
       var source={article:{article_id:articleId,url:articleUrl,title:String(rec.values[rec.hm['記事タイトル']-1]||'')}};
       // 既存の経過観察開始処理を再利用。状態管理・日次処理の実装自体は変更しない。
-      if(userMonitor){var days=Number(doctor.reexamination&&doctor.reexamination.review_after_days||doctor.review_schedule&& (doctor.review_schedule.next_review_after_days||doctor.review_schedule.review_after_days)||28);n.reviewDate=sbmDateAfterDaysText_(days);}
+      if(userMonitor){var days=sbmDoctorMonitoringReviewDays_(doctor,n);var explicit=String(doctor.reexamination&&doctor.reexamination.review_date||'').trim();n.reviewDate=/^\d{4}-\d{2}-\d{2}$/.test(explicit)?explicit:(n.reviewDate||sbmDateAfterDaysText_(days));}
       var monitor=sbmDoctorStartExtendedMonitoring_(source,doctor,n);
       var fresh=sbmDoctorFindCaseRow_(caseId);if(!fresh)throw new Error('経過観察のCaseを確認できません。');
       function update(k,v){if(fresh.hm[k])fresh.values[fresh.hm[k]-1]=v;}
       var timestamp=sbmNowText_();update('確認種別',userMonitor?sbmDoctorUserConfirmationSpec_(doctor,n).type:'SEARCH_CONSOLE_URL_INSPECTION');update('確認結果',sbmDoctorConfirmationLabel_(resultCode));update('確認詳細',String(rawText||'').substring(0,45000));update('確認日時',timestamp);update('状態コード','MONITORING');update('状態','追加経過観察中');update('更新日時',timestamp);
       fresh.sheet.getRange(fresh.row,1,1,fresh.values.length).setValues([fresh.values]);
       try{sbmDoctorEnsureMonitoringSync_(articleId,articleUrl);}catch(eSync){try{sbmLog_('DoctorConfirmationMonitorSync','Warning',String(eSync));}catch(ignoreSync){}}
+      try{sbmMarkTodayImprovementCompleted_(articleId,articleUrl);}catch(eToday){try{sbmLog_('DoctorConfirmationToday','Warning',String(eToday));}catch(ignoreToday){}}
       return {ok:true,route:'MONITOR',message:userMonitor?'指定された確認・処置の完了を登録し、経過観察を開始します。':'URL検査の正常結果を登録しました。記事を変更せず経過観察を継続します。',reviewDate:userMonitor?n.reviewDate:String(doctor.reexamination&&doctor.reexamination.review_date||''),monitoring:monitor};
     }
     var spec=sbmDoctorUserConfirmationSpec_(doctor,n);if(!spec.canSubmit)throw new Error('具体的な確認事項がないため登録できません。aDoctorの診断原文を確認してください。');if(!spec.choices.some(function(c){return c.code===resultCode;}))throw new Error('確認結果の選択肢が正しくありません。');var now=sbmNowText_();
@@ -32287,7 +32295,9 @@ function sbmV967ExplicitReviewDay_(doctor){
   var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{},rs=parsed.review_schedule||{};
   var intent=[t.action,t.strategy,w.next_action,re.action].map(function(x){return String(x||'').toUpperCase();});
   if(!intent.some(function(x){return /^(WAIT|MONITOR|DOCTOR_MONITOR)$/.test(x);}))return '';
-  if(intent.some(function(x){return /^(WRITER|MERGE|RESTORE|USER_CONFIRMATION|NORMAL_CLOSE|CLOSE_MONITORING|KEEP)$/.test(x);}))return '';
+  var confirmedUserMonitor=code==='MONITORING'&&!!String(doctor['確認日時']||'').trim()&&sbmDoctorUserTreatmentMonitor_(parsed);
+  if(intent.some(function(x){return /^(WRITER|MERGE|RESTORE|NORMAL_CLOSE|CLOSE_MONITORING|KEEP)$/.test(x)||(x==='USER_CONFIRMATION'&&!confirmedUserMonitor);}))return '';
+  if(confirmedUserMonitor&&doctor['再診予定日']&&(re.required===true||re.review_date||re.review_after_days||rs.next_review_target_date||rs.next_review_after_days))return sbmV966ReviewDay_(doctor['再診予定日']);
   var explicit=rs.next_review_target_date||re.recommended_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
   if(explicit)return sbmV966ReviewDay_(explicit);
   // Explicit relative review interval only; never infer from a populated sheet date alone.

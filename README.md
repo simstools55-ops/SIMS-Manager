@@ -1,18 +1,18 @@
 # SIMS Manager
 
-> **Current product:** SIMS Manager v9.7.0
+> **Current product:** SIMS Manager v9.7.1
 > **Version policy:** `vX.Y.Z` (major.minor.patch)  
 > **Shared Editorial Knowledge:** v3.5.0
 
 ## Current release
 
-- Product Version: `9.7.0`
+- Product Version: `9.7.1`
 - Shared Version: `3.5.0`
 - Repository Type: `Product`
 - Release type: `PRODUCT_DISTRIBUTION`
 - Edition model: Unified runtime license
 
-> Current release: SIMS Manager Product v9.7.0
+> Current release: SIMS Manager Product v9.7.1
 
 ## v6.5.20 — 記事固有の改善指示を画面とaWriterで共通化
 
