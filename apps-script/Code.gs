@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.6.6
- * Release summary: v9.6.6 scheduled Doctor reviews.
- * Base: v9.6.5 complete repository.
+ * Current version: 9.7.0
+ * Release summary: v9.7.0 product distribution; v9.6.9 review reconciliation retained.
+ * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.6.6';
+const SBM_VERSION = '9.7.0';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -747,6 +747,8 @@ function sbmRunDailyFinalizeStageFromDialog() {
     };
     // v9.6.6: Doctor's explicit deferred review is independent of weekly measurement.
     // Reconcile before rebuilding Today's Improvement; repeated STEP3 is idempotent.
+    // v9.6.8: reconcile only provably obsolete legacy review queues before today's rebuild.
+    var legacyReviewReconciled=sbmV968ReconcileLegacyReviews_(step3Shared,new Date());
     var scheduledReviews=sbmV966ActivateScheduledReviews_(step3Shared,new Date());
     step3Shared.latestMonitoring=sbmLatestMonitoringHistories_(step3Shared.histories);
     step3Shared.observationEndedCandidates=sbmObservationEndedTodayCandidates_(step3Shared);
@@ -22197,9 +22199,10 @@ function sbmBackfillCompletedArticleReviewDates_(){
 function sbmRecycleCompletedArticlesForReview_(){
   var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.ARTICLE_DB);if(!sh||sh.getLastRow()<2)return 0;
   var hm=sbmHeaderMap_(sh);if(!hm['作業状態']||!hm['再評価予定日'])return 0;
+  var reserved=sbmV967ReservationMap_({articleRows:sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB),histories:sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)});
   var n=sh.getLastRow()-1,works=sh.getRange(2,hm['作業状態'],n,1).getDisplayValues(),dates=sh.getRange(2,hm['再評価予定日'],n,1).getValues(),now=new Date(),changed=0;
   for(var i=0;i<n;i++){
-    if(sbmNormalizeWorkState_(works[i][0])!=='✔️ 完了')continue;
+    if(sbmNormalizeWorkState_(works[i][0])!=='✔️ 完了'||reserved[i+2])continue;
     var d=sbmParseDate_(dates[i][0]);if(!d||d.getTime()>now.getTime())continue;
     sh.getRange(i+2,hm['作業状態']).setValue('未着手');
     if(hm['作業理由'])sh.getRange(i+2,hm['作業理由']).setValue('90日再評価');
@@ -32273,29 +32276,44 @@ function sbmV966ReviewEligible_(article,history,doctor,nowDay){
   if(!String(history['改善履歴ID']||'').trim() ||
      String(history['改善履歴ID']||'').trim()!==String(doctor['改善履歴ID']||'').trim())return false;
   if(!sbmV965IsClosed_(String(history['最終判定']||'').trim()))return false;
-  var code=String(doctor['状態コード']||'').toUpperCase(),action=String(doctor['治療アクション']||'').toUpperCase();
-  var raw=String(doctor['Doctor結果JSON']||'');
-  var parsed={};try{parsed=JSON.parse(raw)||{};}catch(ignore){}
-  var source=String(parsed.treatment_plan&&parsed.treatment_plan.action||parsed.reexamination&&parsed.reexamination.action||'').toUpperCase();
-  // An explicit review date alone is not enough: it must be a deferred Doctor case.
-  if(!(/WAIT|MONITOR/.test(action)||/WAIT|MONITOR/.test(source)||code==='MONITORING'))return false;
-  if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code))return false;
-  var due=sbmV966ReviewDay_(doctor['再診予定日']);
+  var due=sbmV967ExplicitReviewDay_(doctor);
   return !!(due&&nowDay&&due<=nowDay);
+}
+function sbmV967ExplicitReviewDay_(doctor){
+  var parsed;try{parsed=JSON.parse(String(doctor['Doctor結果JSON']||''));}catch(e){return '';}
+  if(!parsed||typeof parsed!=='object')return '';
+  var code=String(doctor['状態コード']||'').toUpperCase();
+  if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code))return '';
+  var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{},rs=parsed.review_schedule||{};
+  var intent=[t.action,t.strategy,w.next_action,re.action].map(function(x){return String(x||'').toUpperCase();});
+  if(!intent.some(function(x){return /^(WAIT|MONITOR|DOCTOR_MONITOR)$/.test(x);}))return '';
+  if(intent.some(function(x){return /^(WRITER|MERGE|RESTORE|USER_CONFIRMATION|NORMAL_CLOSE|CLOSE_MONITORING|KEEP)$/.test(x);}))return '';
+  var explicit=rs.next_review_target_date||re.recommended_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
+  if(explicit)return sbmV966ReviewDay_(explicit);
+  // Explicit relative review interval only; never infer from a populated sheet date alone.
+  var days=Number(rs.next_review_after_days||rs.review_after_days||re.review_after_days||(parsed.next_review||{}).review_after_days||0);
+  return isFinite(days)&&days>0?sbmV966ReviewDay_(doctor['再診予定日']):'';
+}
+function sbmV967ReviewIndex_(snapshot){
+  var latestHistory={},latestCase={};
+  sbmLatestMonitoringHistories_(snapshot.histories||[]).forEach(function(h){var id=String(h['ArticleID']||'').trim();if(id)latestHistory[id]=h;});
+  (sbmRowsAsObjects_(SBM_SHEETS.DOCTOR_CASES)||[]).forEach(function(c){
+    var id=String(c['記事ID']||'').trim();if(!id||sbmDoctorIsSupersededCaseCode_(c['状態コード']))return;
+    var t=sbmParseDate_(c['更新日時']||c['作成日時']||'');var stamp=t?t.getTime():0;
+    if(!latestCase[id]||stamp>=latestCase[id].stamp)latestCase[id]={record:c,stamp:stamp};
+  });
+  return {history:latestHistory,cases:latestCase};
+}
+function sbmV967ReservationMap_(snapshot){
+  var idx=sbmV967ReviewIndex_(snapshot),reserved={};
+  (snapshot.articleRows||[]).forEach(function(a){var id=String(a['ArticleID']||'').trim(),h=idx.history[id],c=idx.cases[id];
+    if(h&&c&&sbmV966ReviewEligible_(a,h,c.record,'99991231'))reserved[a._rowNumber]=true;
+  });return reserved;
 }
 function sbmV966ActivateScheduledReviews_(snapshot,now){
   snapshot=snapshot||{};
-  var articles=snapshot.articleRows||[],histories=snapshot.histories||[];
-  var cases=sbmRowsAsObjects_(SBM_SHEETS.DOCTOR_CASES)||[];
+  var articles=snapshot.articleRows||[],idx=sbmV967ReviewIndex_(snapshot),latestHistory=idx.history,latestCase=idx.cases;
   var today=Utilities.formatDate(now||new Date(),SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
-  var latestHistory={},latestCase={};
-  histories.forEach(function(h){var id=String(h['ArticleID']||'').trim();if(id)latestHistory[id]=h;});
-  cases.forEach(function(c){
-    var id=String(c['記事ID']||'').trim();if(!id||sbmDoctorIsSupersededCaseCode_(c['状態コード']))return;
-    var t=sbmParseDate_(c['更新日時']||c['作成日時']||'');
-    var stamp=t?t.getTime():0;
-    if(!latestCase[id]||stamp>=latestCase[id].stamp)latestCase[id]={record:c,stamp:stamp};
-  });
   var count=0;
   articles.forEach(function(a){
     var id=String(a['ArticleID']||'').trim(),h=latestHistory[id],entry=latestCase[id];
@@ -32305,4 +32323,74 @@ function sbmV966ActivateScheduledReviews_(snapshot,now){
     }
   });
   return count;
+}
+
+/** v9.6.8: Conservative migration of legacy REVIEW_REQUIRED outcomes.
+ * Requires matching latest history, persisted 28-day evidence and all four metrics.
+ * Never rewrites diagnostic records, prior cycles or pending treatment.
+ */
+function sbmV968ReviewDecision_(article,history,performance,doctor,today){
+  article=article||{};history=history||{};performance=performance||{};doctor=doctor||{};
+  if(sbmNormalizeWorkState_(article['作業状態'])!=='🔄 再診処置')return '';
+  if(String(history['モニター状態']||'').trim()!=='REVIEW_REQUIRED')return '';
+  var id=String(article['ArticleID']||'').trim(),hid=String(history['改善履歴ID']||'').trim();
+  if(!id||!hid||id!==String(history['ArticleID']||'').trim()||
+     id!==String(performance['ArticleID']||'').trim()||hid!==String(performance['改善履歴ID']||'').trim())return '';
+  if(['再改善必要','経過観察中'].indexOf(String(history['最終判定']||'').trim())<0)return '';
+  if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|noindex/i.test(String(article['管理フラグ']||'')+' '+String(article['記事ステータス']||'')))return '';
+  // Explicit scheduled reviews remain queued, including due/overdue dates.
+  if(doctor&&String(doctor['改善履歴ID']||'').trim()===hid&&sbmV967ExplicitReviewDay_(doctor))return '';
+  var judgment=String(performance['4週判定']||'').trim();
+  if(['変化小','データ不足','改善傾向'].indexOf(judgment)<0)return '';
+  if(!performance['28日測定日'])return '';
+  var metrics={beforeImp:performance['改善前表示回数'],currentImp:performance['28日後表示回数'],beforeClicks:performance['改善前クリック'],currentClicks:performance['28日後クリック']};
+  if(!Object.keys(metrics).every(function(k){var v=metrics[k];return v!==''&&v!==null&&v!==undefined&&isFinite(Number(v))&&Number(v)>=0;}))return '';
+  return sbmV965NewFinalOutcome_(judgment,true,metrics)==='現状維持で完了'?'現状維持で完了':'';
+}
+function sbmV968ReconcileLegacyReviews_(snapshot,now){
+  snapshot=snapshot||{};
+  var articles=snapshot.articleRows||[],latest=sbmV967ReviewIndex_(snapshot),performance=sbmRowsAsObjects_(SBM_SHEETS.TREATMENT_PERFORMANCE)||[];
+  var byHistory={},duplicates={};performance.forEach(function(p){var k=String(p['改善履歴ID']||'').trim();if(!k)return;if(byHistory[k])duplicates[k]=true;else byHistory[k]=p;});
+  var historySheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY);
+  if(!historySheet)return 0;
+  var hm=sbmHeaderMap_(historySheet);
+  if(!hm['最終判定']||!hm['モニター状態'])return 0;
+  var changed=0;
+  articles.forEach(function(a){
+    var id=String(a['ArticleID']||'').trim(),h=latest.history[id],caseEntry=latest.cases[id];
+    if(!h||!h._rowNumber||!id)return;
+    var hid=String(h['改善履歴ID']||'').trim();if(!hid||duplicates[hid])return;
+    var doctor=caseEntry&&caseEntry.record||{};
+    // Do not alter active, unfinished or conflicting doctor cases.
+    if(doctor){
+      var code=String(doctor['状態コード']||'').toUpperCase(),action=String(doctor['治療アクション']||'').toUpperCase();
+      if(sbmV969DoctorActionGuard_(doctor,hid))return;
+    }
+    if(/急落|前倒し|緊急/.test(String(a['作業理由']||'')))return;
+    var decision=sbmV968ReviewDecision_(a,h,byHistory[hid],doctor,now);
+    if(!decision)return;
+    // Write only after evidence verification; the next daily rerun skips COMPLETED.
+    var oldFinal=String(h['最終判定']||'');
+    historySheet.getRange(h._rowNumber,hm['最終判定']).setValue(decision);
+    historySheet.getRange(h._rowNumber,hm['モニター状態']).setValue('COMPLETED');
+    h['最終判定']=decision;h['モニター状態']='COMPLETED';
+    if(sbmSetArticleWorkStateByIdentity_(id,String(a['記事URL']||''),'✔️ 完了','v9.6.9 保存済み28日測定に基づく再評価')){
+      a['作業状態']='✔️ 完了';changed++;
+    }else{
+      // Do not leave history closed when article state update fails.
+      historySheet.getRange(h._rowNumber,hm['最終判定']).setValue(oldFinal);
+      historySheet.getRange(h._rowNumber,hm['モニター状態']).setValue('REVIEW_REQUIRED');
+      h['最終判定']=oldFinal;h['モニター状態']='REVIEW_REQUIRED';
+    }
+  });
+  return changed;
+}
+
+/** Only the matching monitoring case may retain a historical treatment recommendation. */
+function sbmV969DoctorActionGuard_(doctor,hid){
+  doctor=doctor||{};
+  var code=String(doctor['状態コード']||'').trim().toUpperCase();
+  var action=String(doctor['治療アクション']||'').trim().toUpperCase();
+  if(code==='MONITORING'&&action==='TREATMENT_RECOMMENDED'&&hid&&String(doctor['改善履歴ID']||'').trim()===hid)return false;
+  return /IN_PROGRESS|PENDING|WAITING|REQUESTED|TREATMENT|WRITER|MERGE|USER_CONFIRMATION/.test(code+' '+action);
 }
