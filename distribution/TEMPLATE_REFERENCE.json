@@ -1,13 +1,12 @@
 {
   "product": "SIMS Manager",
-  "repository_version": "9.7.0",
+  "repository_version": "9.7.2",
   "template": {
-    "name": "SIMS Manager Full Edition Template v6.7.37",
-    "spreadsheet_id": "1pjdZoAUM-h7LcFQxzVcxtdZwrV-4zmc6ffg4GWRQtTY",
-    "drive_parent_id": "1iuWMltSDtLzysy4Z95zVoamxbvDbEbjT",
-    "verified_drive_template_version": "6.7.37",
-    "bound_script_synced_to_repository_version": false,
-    "status": "LIVE_TEMPLATE_SYNC_AND_VERIFICATION_REQUIRED"
+    "name": "SIMS Manager（SBM）配布用マスター",
+    "verified_display_version": "9.7.2",
+    "status": "OPERATOR_MASTER_AUDIT_PASSED",
+    "distribution_allowed": true,
+    "reference_note": "運営者確認による表示・初期設定・コピー許可監査済み。実際の配布リンクは会員サイトで運営者が確認・掲載する。クラウド上のコードのハッシュ照合と新規コピー実機試験は未実施。"
   },
   "distribution_sources": [
     "apps-script/Code.gs",

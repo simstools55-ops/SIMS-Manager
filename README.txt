@@ -1,3 +1,3 @@
-# SIMS Manager v9.7.1 — 配布用製品版
+# SIMS Manager v9.7.2 — 実運用試験候補版
 
-更新手順は APPLY-INSTRUCTIONS.md、製品概要は README.md を参照。
+正式配布禁止。UAT-v9.7.2.md と APPLY-INSTRUCTIONS.md を参照。

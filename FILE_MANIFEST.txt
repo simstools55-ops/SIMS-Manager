@@ -23,6 +23,7 @@ GITHUB-COMMIT-v9.6.7.txt
 GITHUB-COMMIT-v9.6.8.txt
 GITHUB-COMMIT-v9.7.0.txt
 GITHUB-COMMIT-v9.7.1.txt
+GITHUB-COMMIT-v9.7.2.txt
 GITHUB-RELEASE-NOTES-v6.1.42.md
 GITHUB-RELEASE-NOTES-v6.1.43.md
 GITHUB-RELEASE-NOTES-v6.2.0.md
@@ -537,6 +538,7 @@ RELEASE-AUDIT-v6.2.22.txt
 RELEASE-AUDIT-v6.2.24.txt
 RELEASE-AUDIT-v6.7.25.txt
 RELEASE-AUDIT-v6.7.31.txt
+RELEASE-AUDIT-v9.7.2.md
 RELEASE-NOTES-v5.10.10.md
 RELEASE-NOTES-v5.10.11.md
 RELEASE-NOTES-v5.10.12.md
@@ -1419,6 +1421,7 @@ RELEASE_NOTES_v9.6.8.md
 RELEASE_NOTES_v9.6.9.md
 RELEASE_NOTES_v9.7.0.md
 RELEASE_NOTES_v9.7.1.md
+RELEASE_NOTES_v9.7.2.md
 RELEASE_STATUS_v9.6.3.md
 REPOSITORY_REBUILD_v9.6.3.md
 REVENUE_FIRST_IMPROVEMENT_POLICY.md
@@ -1462,6 +1465,7 @@ UAT-KEEP-DAILY-NAVIGATION-NOTES.txt
 UAT-KEEP-RECOVERY-NOTES.txt
 UAT-LICENSE-AWARE-v9.2.102.md
 UAT-MULTI-WRITER-v9.2.101.md
+UAT-v9.7.2.md
 UAT_COMPLETION_GATE_FIX.md
 UAT_CONTEXTUAL_BUTTONS.md
 UAT_COPY_CHANGELOG.md
@@ -1477,6 +1481,7 @@ UAT_SINGLE_SESSION_COMPLETION_NOTES.md
 UPDATE-SAFETY-v9.2.74-to-v9.2.116.md
 UPDATE_GUIDE.md
 V5_18_2_REGRESSION_TEST_RESULT.txt
+V972-DEVELOPMENT-STATUS.md
 VERIFICATION.md
 VERSION
 VERSION-AUDIT-v5.10.1.md
@@ -2226,6 +2231,7 @@ test_v969.js
 test_v970_prior.js
 test_v971.js
 test_v971_prior.js
+test_v972_prior.js
 tests/M6_DOCTOR_COMPATIBILITY_REGRESSION.js
 tests/M6_IDENTITY_AND_HANDOFF_REGRESSION.js
 tests/MULTI_WRITER_HANDOFF_RESUME_REGRESSION.js
@@ -2405,8 +2411,21 @@ tests/integration/test_vital_profile_event.py
 tests/integration/test_vital_score_service.py
 tests/layout-v9388.js
 tests/m6_response_test.js
+tests/measurement_anchor_v972.test.js
+tests/measurement_commit_v972.test.js
+tests/measurement_doctor_export_v972.test.js
+tests/measurement_doctor_v972.test.js
+tests/measurement_final_v972.test.js
+tests/measurement_gsc_v972.test.js
+tests/measurement_legacy_display_v972.test.js
+tests/measurement_observation_v972.test.js
+tests/measurement_reservation_v972.test.js
+tests/measurement_shared_v972.test.js
+tests/measurement_uat6_v972.test.js
+tests/measurement_windows_v972.test.js
 tests/menu_grouping_v93126.js
 tests/monitoring-v9.6.2.js
+tests/monitoring_integrity_v972.test.js
 tests/multiwriter-handoff-completion-v9.2.115.test.js
 tests/multiwriter-handoff-v9.2.103.test.js
 tests/multiwriter-integration-v9.2.104.test.js

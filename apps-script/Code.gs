@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.7.1
- * Release summary: v9.7.1 user confirmation compatibility and Today completion sync.
+ * Current version: 9.7.2
+ * Release summary: v9.7.2 UAT candidate - fixed measurement windows.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.7.1';
+const SBM_VERSION = '9.7.2';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -816,6 +816,7 @@ function sbmRunDailyFinalizeStageFromDialog() {
       var tHomeSnapshot3=new Date();
       SpreadsheetApp.flush();
       var homeSnapshot=sbmBuildHomeSnapshot_();
+      monitoringCount=Number(homeSnapshot.currentTreatment.total);
       sbmHomeRankHistoryCaptureV9348_(homeSnapshot);
       step3HomeSnapshotSec=sbmSecondsSince_(tHomeSnapshot3);
       var tHomeRank3=new Date();
@@ -6415,7 +6416,20 @@ function sbmCompleteImprovementRow_(row, fromEdit) {
   var urls = db.getRange(2,urlCol,db.getLastRow()-1,1).getValues();
   for (var i=0;i<urls.length;i++) {
     if (sbmUrlEquals_(urls[i][0]||'', url||'')) {
-      sbmSetArticleWorkStateByIdentity_(String(rec['ArticleID']||''),url,'👀 モニター中','改善処置完了・効果測定開始');
+      // Legacy completion checkbox must not start a cycle without a registered history.
+      var aid=String(rec['ArticleID']||'').trim();
+      var matched=(sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[]).filter(function(h){
+        var hid=String(h['ArticleID']||'').trim();
+        return (!aid||!hid||aid===hid)&&sbmNormalizeUrl_(h['記事URL']||'')===url;
+      });
+      var latest=sbmLatestMonitoringHistories_(matched);
+      if(latest.length!==1||sbmMonitoringLifecycleFromHistory_(latest[0])!=='ACTIVE'){
+        var cm=sbmHeaderMap_(today);if(cm['完了'])today.getRange(row,cm['完了']).setValue(false);
+        var msg='有効な改善履歴がありません。改善ナビ等から改善完了登録を行ってください。';
+        if(fromEdit){try{ss.toast(msg,'改善完了',8);}catch(ignoreToast){}}else sbmAlert_('改善完了',msg);
+        return;
+      }
+      sbmSetArticleWorkStateByIdentity_(aid,url,'👀 モニター中','改善処置完了・効果測定開始');
       try { sbmRefreshHome_(); } catch(e) {}
       if (!fromEdit) sbmAlert_('改善完了', '作業状態を「モニター中」に変更しました。');
       return;
@@ -7815,7 +7829,7 @@ function sbmBuildImprovementPrompt_(meta, articleData) {
   prompt+=sbmInternalLinkPromptText_(internalLinkCandidates)+sbmInternalLinkRulesText_();
   return prompt+'\n【SIMSへのフィードバック出力ルール】\n回答の最後に、aWriter Contract v4.2準拠のJSONをコードブロックで必ず1つ出力してください。公開OKの修正はpublication_result.public_ok_changes、利用者判断が必要な修正はpublication_result.user_decision_changesへ分けてください。\n'+
     '{\n  "format": "SIMS_FEEDBACK_V2",\n  "contract_version": "4.2",\n  "site_id": "'+siteId+'",\n  "site_name": "'+siteName+'",\n  "site_url": "'+siteUrl+'",\n  "article_id": "'+articleId+'",\n  "article_url": "'+url+'",\n  "completed_at": "YYYY-MM-DD",\n  "publication_result": {\n    "public_ok_changes": [],\n    "user_decision_changes": [],\n    "change_summary": "実施した改善の要約"\n  },\n  "new_values": {\n    "article_title": "", "seo_title": "", "description": "", "main_query": "'+query+'"\n  },\n  "improvement_type": "normal",\n  "confidence": "high",\n  "expected_effect": {"ctr": "", "clicks": ""},\n  "next_action": "monitor",\n  "warnings": [],\n  "estimated_minutes": 20,\n  "recommended_review_days": 28\n}\n'+
-    'public_ok_changesとuser_decision_changesは配列形式で出力し、各変更にはtarget・before・after・reasonを含めてください。変更がない場合は空配列にしてください。recommended_review_daysは28を出力してください。SBMはWriterの再診目安にかかわらず、公開日を起点に7日目・14日目・21日目・28日目の4回測定を行います。improvement_typeはminor・normal・major、confidenceはhigh・medium・low、next_actionはmonitor・remeasure・rewrite・noneのいずれかにしてください。'+
+    'public_ok_changesとuser_decision_changesは配列形式で出力し、各変更にはtarget・before・after・reasonを含めてください。変更がない場合は空配列にしてください。recommended_review_daysは28を出力してください。SBMはWriterの再診目安にかかわらず、SBMへの改善完了登録日を基準とし、登録日を除いた改善前後7・14・21・28日間を比較します。GSCデータ確定後に測定します。improvement_typeはminor・normal・major、confidenceはhigh・medium・low、next_actionはmonitor・remeasure・rewrite・noneのいずれかにしてください。'+
     (limitedMode?'限定モードではconfidenceをmedium以下とし、実クエリが無いことをwarningsへ明記してください。':'')+
     sbmDetailedQueryDataPromptText_(topQueries,meta.topQueryStatus,meta.imps);
 }
@@ -9605,6 +9619,12 @@ function sbmAppendImprovementHistory_(data,row,before,options) {
   var articleTitle=String(row[SBM_HEADERS.ARTICLE_DB.indexOf('記事タイトル')]||data.new_values.article_title||before.title);
   // 旧モニターは新履歴の書込み成功後に区切る。先に区切ると履歴追加失敗時に観察が消える。
   var planSnapshot = sbmBuildImprovementPlanSnapshotFast_(data,row,before);
+  // v9.7.2: persist registration provenance separately from AI completion date.
+  if(String(data.ai_name||'')!=='aCreator'){
+    var registrationDay=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
+    var anchorKind=/merge/i.test(String(data.ai_name||'')+' '+String(data.improvement_method||''))?'MERGE':'WRITER';
+    planSnapshot=sbmV972PlanWithAnchor_(planSnapshot,sbmV972Anchor_(anchorKind,{improvement_registered_day:registrationDay,today:registrationDay,confirmed:true}));
+  }
   var historyDate=String(data.completed_at||'').trim()||sbmNowText_();
   var md=historyDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if(md)historyDate=md[1]+'/'+parseInt(md[2],10)+'/'+parseInt(md[3],10);
@@ -9628,6 +9648,19 @@ function sbmAppendImprovementHistory_(data,row,before,options) {
   sbmHistoryAssertRowV9125_(outputRow);
   sbmHistoryAssertIdUniqueV9125_(sh,historyId);
   sh.getRange(targetRow,1,1,SBM_HISTORY_HEADERS_V2.length).setValues([outputRow]);
+  // Optional baseline prefetch after durable registration; failure never blocks registration.
+  if(String(data.ai_name||'')!=='aCreator'){
+    try{
+      var property972=sbmGetSetting_('SearchConsoleProperty','');
+      var cutoff972=sbmV972FinalCutoff_(property972,registrationDay);
+      var pre972=sbmV972PrefetchBaseline_(property972,identityUrl,registrationDay,cutoff972,null,planSnapshot.measurement_v972.dailyCache);
+      if(pre972.ok){
+        planSnapshot.measurement_v972.dailyCache=pre972.cache;
+        var raw972=JSON.stringify(planSnapshot);
+        if(raw972.length<=49000)sh.getRange(targetRow,SBM_HISTORY_HEADERS_V2.indexOf('改善計画JSON')+1).setValue(raw972);
+      }
+    }catch(e972){try{sbmLog_('MeasurementBaseline','Warning',String(e972));}catch(ignore972){}}
+  }
   // v9.2.39: history commit first; if the cutoff fails, preserve the new history and log for repair.
   try{sbmSupersedePreviousMonitoringCyclesFast_(identityId,identityUrl,articleTitle,historyId);}catch(eSupersede){sbmLog_('MonitoringSupersede','Warning','新履歴 '+historyId+' 登録後の旧モニター終了に失敗：'+String(eSupersede));}
 
@@ -9928,6 +9961,14 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
   }
   if(!target)return {recorded:false,count:0,reason:'history_row_not_found'};
 
+  var v972Plan=sbmV972ReadPlan_(historyRow['改善計画JSON']);
+  var atomic=v972Plan.ok&&v972Plan.measurement.anchor.mode==='EFFECT_MEASUREMENT';
+  var pending=atomic?sh.getRange(target,1,1,sh.getLastColumn()).getValues()[0]:null;
+  function write(col,value){if(atomic)pending[col-1]=value;else sh.getRange(target,col).setValue(value);}
+  if(atomic){
+    var fresh={};Object.keys(hm).forEach(function(k){fresh[k]=pending[hm[k]-1];});
+    if(sbmHistoryMeasurementState_(fresh).count!==sbmHistoryMeasurementState_(current).count)return {recorded:false,reason:'stale_measurement_state'};
+  }
   var state=sbmHistoryMeasurementState_(current);
   if(state.complete)return {recorded:false,count:state.count,target:state.target,complete:true,reason:'already_complete'};
 
@@ -9938,9 +9979,10 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
   if(n<=4){
     var dateCol=hm[n+'回目測定日時'],judgeCol=hm[n+'週'],commentCol=hm[n+'回目SIMS寸評'];
     if(!dateCol||!judgeCol||!commentCol)return {recorded:false,count:state.count,target:state.target,reason:'measurement_columns_missing'};
-    sh.getRange(target,dateCol).setValue(when).setNumberFormat('yyyy/M/d');
-    sh.getRange(target,judgeCol).setValue(judgment);
-    sh.getRange(target,commentCol).setValue(observation);
+    write(dateCol,when);
+    if(!atomic)sh.getRange(target,dateCol).setNumberFormat('yyyy/M/d');
+    write(judgeCol,judgment);
+    write(commentCol,observation);
   }else{
     if(!hm['追加測定JSON'])return {recorded:false,count:state.count,target:state.target,reason:'extra_measurement_column_missing'};
     var extra=state.extra||[];
@@ -9953,12 +9995,12 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
       metrics:{ctr_delta:Number(metrics.ctrDelta||0),position_delta:Number(metrics.posDelta||0),click_delta:Number(metrics.clickDelta||0),impression_delta:Number(metrics.impDelta||0)}
     });
     extra.sort(function(a,b){return Number(a.count)-Number(b.count);});
-    sh.getRange(target,hm['追加測定JSON']).setValue(JSON.stringify(extra));
+    write(hm['追加測定JSON'],JSON.stringify(extra));
     current['追加測定JSON']=JSON.stringify(extra);
   }
 
   var complete=n>=state.target;
-  if(hm['状態'])sh.getRange(target,hm['状態']).setValue(complete?'完了':'モニター中');
+  if(hm['状態'])write(hm['状態'],complete?'完了':'モニター中');
   if(complete){
     var final=sbmBuildFinalAssessment_(judgment,metrics.ctrDelta,metrics.posDelta,metrics.clickDelta,state.target);
     var finalOutcome=state.target===4?sbmV965NewFinalOutcome_(judgment,true,metrics):sbmFinalImprovementOutcome_(judgment,true);
@@ -9967,17 +10009,19 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
       final.proposal='現状を維持し、通常の日次処理で状況を確認してください。';
     }
     historyRow['最終判定']=finalOutcome;
-    if(hm['最終判定'])sh.getRange(target,hm['最終判定']).setValue(finalOutcome);
-    if(hm['モニター状態'])sh.getRange(target,hm['モニター状態']).setValue(sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED');
-    if(hm['最終総括'])sh.getRange(target,hm['最終総括']).setValue(final.summary);
-    if(hm['最終改善提案'])sh.getRange(target,hm['最終改善提案']).setValue(final.proposal);
+    if(hm['最終判定'])write(hm['最終判定'],finalOutcome);
+    if(hm['モニター状態'])write(hm['モニター状態'],sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED');
+    if(hm['最終総括'])write(hm['最終総括'],final.summary);
+    if(hm['最終改善提案'])write(hm['最終改善提案'],final.proposal);
     historyRow['最終総括']=final.summary;
+    if(atomic)sh.getRange(target,1,1,pending.length).setValues([pending]);
     try{sbmRecordTreatmentPerformance_(historyRow,judgment,when,metrics);}catch(ePerf){sbmLog_('TreatmentPerformance','Warning',String(ePerf));}
   }else{
-    if(hm['最終判定'])sh.getRange(target,hm['最終判定']).setValue('経過観察中');
-    if(hm['モニター状態'])sh.getRange(target,hm['モニター状態']).setValue('ACTIVE');
+    if(hm['最終判定'])write(hm['最終判定'],'経過観察中');
+    if(hm['モニター状態'])write(hm['モニター状態'],'ACTIVE');
   }
 
+  if(atomic&&!complete)sh.getRange(target,1,1,pending.length).setValues([pending]);
   return {recorded:true,count:n,target:state.target,complete:complete,observation:observation,finalOutcome:complete?finalOutcome:'経過観察中',extraJson:(n>4?String(current['追加測定JSON']||''):'')};
 }
 
@@ -12597,6 +12641,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
   history=sbmLatestMonitoringHistories_(history);
   articles.forEach(function(a){if(a['ArticleID'])byId[String(a['ArticleID'])]=a;if(a['記事URL'])byUrl[sbmNormalizeUrl_(a['記事URL'])]=a;});
   var rows=[], now=new Date(), recordedCount=0;
+  var v972Cutoff=null,v972Attempts=0,v972Property=sbmGetSetting_('SearchConsoleProperty','');
   perfComputePrep=sbmSecondsSince_(perfComputeT); perfComputeT=new Date();
   history.forEach(function(h){
     var lifecycle=sbmMonitoringLifecycleFromHistory_(h);
@@ -12611,7 +12656,59 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
     var ctrDelta=currentCtr-beforeCtr,posDelta=beforePos-currentPos,clickDelta=currentClicks-beforeClicks,impDelta=currentImp-beforeImp;
     var state=sbmHistoryMeasurementState_(h), dueStatus=sbmMeasurementDueStatus_(h,now), due=dueStatus.due, dueReached=dueStatus.reached, dueOverdue=dueStatus.overdue;
     var currentJudgment=sbmJudgeEffectV2_(ctrDelta,posDelta,clickDelta,impDelta,elapsed,beforeClicks,beforeImp,currentImp);
-    if(!options.viewOnly&&dueReached&&!state.complete){
+    var v972=sbmV972ReadPlan_(h['改善計画JSON']);
+    var v972Effect=v972.ok&&v972.measurement.anchor.mode==='EFFECT_MEASUREMENT';
+    var v972Hold=!v972Effect&&!sbmV972ObservationRoute_(h);
+    var reviewDoctor972=sbmLatestDoctorCaseFromIndex_(doctorCaseIndex,String(h['ArticleID']||''),String(h['記事URL']||''));
+    var reviewDay972=sbmV972LinkedReviewDay_(h,reviewDoctor972);
+    var today972=sbmV972IsoDay_(now).replace(/-/g,'');
+    var reserved972=!!reviewDay972;
+    // Explicit reservations override weekly closure, without fabricating measurements.
+    if(reserved972||v972Hold){
+      var legacyDue972=sbmV972LegacyReviewDue_(v972,h,state,today972);
+      if(!options.viewOnly&&(reserved972?reviewDay972<=today972:legacyDue972)){
+        if(sbmSetArticleWorkStateByIdentity_(String(h['ArticleID']||''),String(h['記事URL']||''),'🔄 再診処置',reserved972?'aDoctor指定再診予定日到達':'旧方式・効果未確定のためaDoctor再診'))return;
+      }
+    }
+
+    if(v972Effect||v972Hold||reserved972){
+      var legacyReference972=v972Hold&&!reserved972&&v972.reason==='LEGACY_UNVERIFIED';
+      if(legacyReference972){ctrDelta=posDelta=clickDelta=impDelta=null;}else beforeCtr=currentCtr=beforePos=currentPos=beforeClicks=currentClicks=beforeImp=currentImp=ctrDelta=posDelta=clickDelta=impDelta=null;
+      if(v972Effect){
+        improveDate=sbmParseDate_(v972.measurement.anchor.day);
+        elapsed=sbmElapsedDaysFromImprovementDate_(v972.measurement.anchor.day);
+        var nextWindow=sbmV972Windows_(v972.measurement.anchor.day,state.count+1);
+        if(nextWindow.ok){due=sbmParseDate_(nextWindow.after.endDate);dueReached=elapsed>=nextWindow.days;dueOverdue=elapsed>nextWindow.days;}
+        var saved=v972.measurement.measurements[String(state.count)];
+        if(saved){var sm=sbmV972Metrics_(saved.comparison);if(sm){beforeCtr=sm.beforeCtr;currentCtr=sm.currentCtr;beforePos=sm.beforePos;currentPos=sm.currentPos;beforeClicks=sm.beforeClicks;currentClicks=sm.currentClicks;beforeImp=sm.beforeImp;currentImp=sm.currentImp;ctrDelta=sm.ctrDelta;posDelta=sm.posDelta;clickDelta=sm.clickDelta;impDelta=sm.impDelta;}}
+      }
+      if(v972Effect&&!reserved972&&!options.viewOnly&&!state.complete&&dueReached&&state.target===4&&Date.now()-perfStart.getTime()<90000){
+        v972Attempts++;
+        if(!v972Cutoff)v972Cutoff=sbmV972FinalCutoff_(v972Property,sbmV972IsoDay_(now));
+        var collected=sbmV972Collect_(v972Property,String(h['記事URL']||''),v972.measurement.anchor.day,v972Cutoff,null,v972.measurement.dailyCache);
+        if(collected.ok&&historyHeaderMap['改善計画JSON']&&historyRowById[String(h['改善履歴ID'])]){
+          var plan=JSON.parse(h['改善計画JSON']);
+          for(var vi=state.count;vi<collected.measurements.length;vi++){
+            var item=collected.measurements[vi],m=sbmV972Metrics_(item.comparison);
+            if(!m)break;
+            var j=m.beforePos===null||m.currentPos===null?'データ不足':sbmJudgeEffectV2_(m.ctrDelta,m.posDelta,m.clickDelta,m.impDelta,item.windows.days,m.beforeClicks,m.beforeImp,m.currentImp);
+            plan.measurement_v972.baseline28=collected.baseline28;
+            plan.measurement_v972.dailyCache=collected.cache;
+            plan.measurement_v972.measurements[String(vi+1)]=item;
+            var raw=JSON.stringify(plan);
+            if(raw.length>49000)break;
+            historySheet.getRange(historyRowById[String(h['改善履歴ID'])],historyHeaderMap['改善計画JSON']).setValue(raw);
+            h['改善計画JSON']=raw;
+            var recNew=sbmRecordWeeklyMeasurement_(h,j,now,m,measurementContext);
+            if(!recNew.recorded)break;
+            recordedCount++;h[recNew.count+'回目測定日時']=now;h[recNew.count+'週']=j;h[recNew.count+'回目SIMS寸評']=recNew.observation;h['最終判定']=recNew.finalOutcome;h['状態']=recNew.complete?'完了':'モニター中';h['モニター状態']=recNew.complete?(sbmV965IsClosed_(recNew.finalOutcome)?'COMPLETED':'REVIEW_REQUIRED'):'ACTIVE';
+            beforeCtr=m.beforeCtr;currentCtr=m.currentCtr;beforePos=m.beforePos;currentPos=m.currentPos;beforeClicks=m.beforeClicks;currentClicks=m.currentClicks;beforeImp=m.beforeImp;currentImp=m.currentImp;ctrDelta=m.ctrDelta;posDelta=m.posDelta;clickDelta=m.clickDelta;impDelta=m.impDelta;
+            state=sbmHistoryMeasurementState_(h);
+          }
+          var nw=sbmV972Windows_(v972.measurement.anchor.day,state.count+1);due=nw.ok?sbmParseDate_(nw.after.endDate):null;dueOverdue=nw.ok&&elapsed>nw.days;
+        }
+      }
+    }else     if(!options.viewOnly&&dueReached&&!state.complete){
       // 期限超過が複数週にまたがる場合、1回の日次処理で到来済みの測定をまとめて追いつかせる。
       // 従来は1実行につき1週しか記録しなかったため、長期未実行案件が1週／4週のまま残り続けていた。
       var catchupGuard=0;
@@ -12682,7 +12779,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
 
     // Creator Direct（新規記事）は公開後4週間の初期観察であり、既存記事の「経過観察終了後の再診」ではない。
     // 4週終了時は初期モニターを完了し、記事管理を通常の未着手へ戻して次回の通常評価対象にする。
-    if(state.complete&&isCreatorDirect){
+    if(state.complete&&isCreatorDirect&&!options.viewOnly){
       try{sbmSetMonitoringLifecycleByHistoryId_(h['改善履歴ID'],'COMPLETED');}catch(ignoreCreatorLife){}
       h['モニター状態']='COMPLETED';
       if(aWork!=='未着手'){try{sbmSetArticleWorkStateByIdentity_(String(h['ArticleID']||''),String(h['記事URL']||''),'未着手','新規記事4週観察終了');}catch(ignoreCreatorState){}}
@@ -12690,7 +12787,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
     }
 
     // 旧データでも4回測定済みならライフサイクルを同期し、今回の表示判定に反映。
-    if(state.complete){
+    if(state.complete&&!v972Hold&&!reserved972&&!options.viewOnly){
       var resolvedLife=sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED';
       if(String(h['モニター状態']||'')!==resolvedLife){
         try{sbmSetMonitoringLifecycleByHistoryId_(h['改善履歴ID'],resolvedLife);}catch(ignoreLifeSync){}
@@ -12708,6 +12805,8 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
       }
     }
 
+    if(reserved972){due=sbmParseDate_(reviewDay972.slice(0,4)+'-'+reviewDay972.slice(4,6)+'-'+reviewDay972.slice(6));judgment='追加経過観察';next='aDoctor指定再診予定日まで経過観察';comment='通常の効果判定は保留します。';measurementLabel='追加経過観察中';}
+    else if(v972Hold){judgment=legacyReference972?sbmV972LegacyDisplay_(state):'測定待ち';rating='';next='旧方式の評価期間を確認できないため判定保留';comment=legacyReference972?'旧判定は参考。現在値は記事管理の値であり、改善前と比較できません。':'旧測定履歴は保持します。';measurementLabel='測定待ち';}
     rows.push([false,improveDate,elapsed,due||'【経過観察終了】',state.count+'週／'+state.target+'週',h['記事タイトル'],h['ArticleID'],h['改善経路']||h['改善方法']||'通常改善',beforeClicks,currentClicks,beforeImp,currentImp,judgment,h['記事URL'],h['改善概要'],h['変更箇所'],clickDelta,impDelta,beforeCtr,currentCtr,ctrDelta,beforePos,currentPos,posDelta,h['期待CTR効果'],h['期待クリック効果'],rating,next,comment,state.latestDate||'',measurementLabel,h['改善履歴ID']||'']);
   });
   perfComputeLoop=sbmSecondsSince_(perfComputeT); perfComputeT=new Date();
@@ -14713,19 +14812,22 @@ function sbmHomeCurrentTreatmentStats_(preloadedRows,articleRows){
   function id(r){return String(r['ArticleID']||r.article_id||'').trim();}
   function url(r){return sbmNormalizeUrl_(r['記事URL']||r.article_url||'');}
   rows.forEach(function(r){if(id(r))byId[id(r)]=r;if(url(r))byUrl[url(r)]=r;});
-  rows=articleRows.filter(function(r){var w=String(r['作業状態']||'');return w.indexOf('モニター中')>=0&&w.indexOf('管理対象外')<0&&w.indexOf('統合済み')<0&&String(r['管理フラグ']||'').trim()!=='管理対象外';}).map(function(r){var e=byId[id(r)]||byUrl[url(r)];return e&&(!id(e)||!id(r)||id(e)===id(r))?e:{'判定':'測定待ち'};});
+  rows=articleRows.filter(function(r){var w=String(r['作業状態']||'');return w.indexOf('モニター中')>=0&&w.indexOf('管理対象外')<0&&w.indexOf('統合済み')<0&&String(r['管理フラグ']||'').trim()!=='管理対象外';}).map(function(r){var e=byId[id(r)]||byUrl[url(r)];return e&&(!id(e)||!id(r)||id(e)===id(r))?e:{'判定':'管理行未確認'};});
   var counts={
     '測定待ち':0,'データ不足':0,'経過観察':0,'追加経過観察':0,
     '改善傾向':0,'改善':0,'大きく改善':0,'要確認':0,'見直し候補':0,'変化小':0
   };
+  var legacyReferenceCount=0,missingEffectCount=0;
   rows.forEach(function(r){
     var j=String(r['判定']||'測定待ち').trim()||'測定待ち';
+    if(j==='管理行未確認'){missingEffectCount++;return;}
+    if(j.indexOf('旧参考：')===0){legacyReferenceCount++;return;}
     if(j==='追加経過観察中')j='追加経過観察';
     if(Object.prototype.hasOwnProperty.call(counts,j))counts[j]++;
     else if(j==='処置待ち'||j==='再診待ち'||j==='要再診'||j==='要処置'||j==='元に戻す検討')counts['見直し候補']++;
     else counts['経過観察']++;
   });
-  return {total:rows.length,counts:counts};
+  return {total:rows.length,counts:counts,legacyReferenceCount:legacyReferenceCount,missingEffectCount:missingEffectCount};
 }
 
 function sbmHomeTreatmentHistoryStats_(preloadedRows,blogNameOverride){
@@ -15068,7 +15170,7 @@ function sbmRefreshHome_(options) {
   // v9.3.83: 旧ランク件数表示の残骸。現行のグラフ領域 C6:C12 はテキスト不要。
   // Home更新時に除去し、チャート・モニター集計は変更しない。
   sh.getRange('C6:C12').clearContent();
-  sh.getRange('A13').setValue('改善モニター中｜'+Number(currentTreatment.total||0)+'件｜判定内訳');
+  sh.getRange('A13').setValue('改善モニター中｜'+Number(currentTreatment.total||0)+'件｜判定内訳'+(currentTreatment.legacyReferenceCount?'（旧方式参考 '+currentTreatment.legacyReferenceCount+'件）':'')+(currentTreatment.missingEffectCount?'（管理行未確認 '+currentTreatment.missingEffectCount+'件）':''));
 
   var mc=currentTreatment.counts||{};
   // 左＝効果判定可能、右＝まだ効果判定不能。表示名だけを明確化し、保存値は互換維持。
@@ -15174,7 +15276,7 @@ function sbmRefreshHomeMonitoringDelta_(){
 
   var work=articleStats.work||{},mc=currentTreatment.counts||{};
   sh.getRange('B3').setValue(Number(articleStats.total||0)+'件');
-  sh.getRange('A13').setValue('改善モニター中｜'+Number(currentTreatment.total||0)+'件｜判定内訳');
+  sh.getRange('A13').setValue('改善モニター中｜'+Number(currentTreatment.total||0)+'件｜判定内訳'+(currentTreatment.legacyReferenceCount?'（旧方式参考 '+currentTreatment.legacyReferenceCount+'件）':'')+(currentTreatment.missingEffectCount?'（管理行未確認 '+currentTreatment.missingEffectCount+'件）':''));
   sh.getRange('C15').setValue(Number(mc['大きく改善']||0)+'件');
   sh.getRange('C16').setValue(Number(mc['改善']||0)+'件');
   sh.getRange('C17').setValue(Number(mc['改善傾向']||0)+'件');
@@ -18790,6 +18892,7 @@ function sbmDoctorApplyExtendedMonitoringToSelectedEffect_(effectSheet,effectRow
     var summary=String(doctor.diagnosis&&doctor.diagnosis.summary||doctor.presentation&&doctor.presentation.summary||'aDoctor再診により追加経過観察').trim();
     var mainQuery=String(doctor.low_sample_serp_assessment&&doctor.low_sample_serp_assessment.target_query||'').trim();
     var plan={source:'DOCTOR_MONITOR',case_id:caseId,review_after_days:days,review_date:reviewDate,monitor_target_count:targetCount,created_at:sbmNowText_()};
+    plan=sbmV972DoctorRegistrationPlan_(plan,false,Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd'));
     var record={
       '選択':false,'改善日':sbmNowText_(),'記事タイトル':title,'改善概要':summary,'改善経路':'Doctor再診→経過観察','使用AI':'aDoctor',
       '1週':'測定待ち','2週':'測定待ち','3週':'測定待ち','4週':'測定待ち','最終判定':'経過観察中','状態':'モニター中','モニター状態':'ACTIVE',
@@ -19073,6 +19176,7 @@ function sbmDoctorStartExtendedMonitoring_(source,doctor,n){
     doctor_review_after_days_reference:days,
     created_at:sbmNowText_()
   };
+  plan=sbmV972DoctorRegistrationPlan_(plan,n.v972UserActionCompleted===true,Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd'));
   var record={
     '選択':false,
     '改善日':sbmNowText_(),
@@ -19083,7 +19187,7 @@ function sbmDoctorStartExtendedMonitoring_(source,doctor,n){
     '1週':'測定待ち','2週':'測定待ち','3週':'測定待ち','4週':'測定待ち',
     '最終判定':'経過観察中','状態':'モニター中','モニター状態':'ACTIVE',
     'ArticleID':articleId,'記事URL':url,
-    '変更箇所':'変更なし（WAIT / MONITOR）',
+    '変更箇所':n.v972UserActionCompleted===true?'利用者指定処置完了（記事変更の有無は未確認）':'変更なし（WAIT / MONITOR）',
     '変更後タイトル':String(db['記事タイトル']||title||''),
     '変更後SEOタイトル':String(db['SEOタイトル']||''),
     '変更後メタディスクリプション':String(db['メタディスクリプション']||''),
@@ -19266,6 +19370,8 @@ function sbmDoctorCompleteRestore(caseId,articleId,articleUrl,historyId){
     var oldHm=sbmHeaderMap_(hsh),oldRowNum=Number(history._rowNumber||0);if(!oldRowNum){var hs=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[];for(var j=0;j<hs.length;j++)if(String(hs[j]['改善履歴ID']||'')===historyId){oldRowNum=hs[j]._rowNumber;break;}}
     if(oldRowNum>=2){if(oldHm['最終判定'])hsh.getRange(oldRowNum,oldHm['最終判定']).setValue('原状復帰');if(oldHm['状態'])hsh.getRange(oldRowNum,oldHm['状態']).setValue('原状復帰済み');if(oldHm['モニター状態'])hsh.getRange(oldRowNum,oldHm['モニター状態']).setValue('SUPERSEDED');}
     var newHistoryId=sbmNextImprovementHistoryIdFast_(),title=String(meta.article_title||history['記事タイトル']||'').trim(),restorePlan={source:'RESTORE',restored_from_history_id:historyId,case_id:caseId,monitor_target_count:4,created_at:sbmNowText_(),pre_change_snapshot:snap};
+    var restoreDay972=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd');
+    restorePlan=sbmV972PlanWithAnchor_(restorePlan,sbmV972Anchor_('USER_ACTION',{action_registered_day:restoreDay972,today:restoreDay972,confirmed:true}));
     var rec={'選択':false,'改善日':sbmNowText_(),'記事タイトル':title,'改善概要':'aDoctor判定に基づき改善前状態へ原状復帰し、再観察を開始','改善経路':'原状復帰→再観察','使用AI':'aDoctor','1週':'測定待ち','2週':'測定待ち','3週':'測定待ち','4週':'測定待ち','最終判定':'経過観察中','状態':'モニター中','モニター状態':'ACTIVE','ArticleID':articleId,'記事URL':articleUrl,'変更箇所':'原状復帰','変更後タイトル':String(meta.article_title||''),'変更後SEOタイトル':String(meta.seo_title||''),'変更後メタディスクリプション':String(meta.description||''),'メインクエリ':String(meta.main_query||''),'改善規模':'RESTORE','確信度':'','期待CTR効果':'','期待クリック効果':'','次のアクション':'7日目・14日目・21日目・28日目に再測定','維持した項目':'改善前スナップショットを基準に復元','作業時間（分）':'','注意事項':'原状復帰しても検索順位が元の状態へ戻る保証はありません。4週間再観察します。','改善前クリック':currentClicks,'改善前表示回数':currentImp,'改善前CTR':currentCtr,'改善前順位':currentPos,'AI改善結果JSON':'','改善履歴ID':newHistoryId,'改善計画JSON':JSON.stringify(restorePlan),'公開OK変更JSON':'{}','利用者判断変更JSON':'[]','変更サマリーJSON':JSON.stringify({restored_from:historyId}),'Feedback Format':'SIMS_RESTORE_PACKAGE_V1','Writer Version':'','観察予定回数':4,'追加測定JSON':'[]'};
     var tr=hsh.getLastRow()+1;hsh.getRange(tr,1,1,SBM_HISTORY_HEADERS_V2.length).setValues([sbmHistoryNewRowValues_(rec)]);try{sbmStyleImprovementHistoryRow_(hsh,tr);}catch(ignoreStyle){}
     try{sbmUpdateEffectivenessCore_(false,{dailyFast:true});}catch(eEffect){try{sbmLog_('RestoreEffectSync','Warning',String(eEffect));}catch(ignoreLog){}}
@@ -19455,14 +19561,10 @@ function sbmDoctorBuildSingleCaseRequest_(ctx) {
       payload.current_performance.ctr = Number(evRecent.ctr || 0);
       payload.current_performance.position = Number(evRecent.position || 0);
       payload.current_performance.data_quality = sbmDoctorDataQuality_(payload.current_performance.impressions);
-      if (payload.improvement_context && payload.improvement_context.current) {
-        payload.improvement_context.current.clicks = payload.current_performance.clicks;
-        payload.improvement_context.current.impressions = payload.current_performance.impressions;
-        payload.improvement_context.current.ctr = payload.current_performance.ctr;
-        payload.improvement_context.current.position = payload.current_performance.position;
-      }
+
     }
   } catch(ePerfSync) { try { sbmLog_('DoctorCurrentPerformanceSync','Warning',String(ePerfSync)); } catch(ignorePerfSync) {} }
+  sbmV972FinalizeDoctorComparison_(payload);
   payload.attachments.article_body_included = !!(payload.evidence_package.article_source && payload.evidence_package.article_source.available);
   payload.attachments.article_body = payload.evidence_package.article_source && payload.evidence_package.article_source.available ? payload.evidence_package.article_source.data : null;
   payload.attachments.sbm_history_included = !!(payload.evidence_package.sbm_history && payload.evidence_package.sbm_history.records && payload.evidence_package.sbm_history.records.length);
@@ -19548,7 +19650,7 @@ function sbmDoctorBuildCopyDialogHtml_(payload, jsonText, resumeState) {
     'function sbmSafeShowDoctorNext(r){var ns=document.getElementById("nextSection"),nt=document.getElementById("nextTitle"),nm=document.getElementById("nextMessage"),nr=document.getElementById("nextRequest"),w=document.getElementById("writerSection"),g=document.getElementById("mergeSection"),fu=document.getElementById("followUpSection"),fur=document.getElementById("followUpResultSection");if(ns)ns.classList.remove("hidden");if(nt)nt.textContent=r.nextTitle||"次の処置";if(nm)nm.textContent=r.nextMessage||"";if(nr){nr.value=r.nextRequest||r.followUpRequest||"";nr.classList.toggle("hidden",!nr.value)}if(w)w.classList.toggle("hidden",r.route!=="WRITER");if(g)g.classList.toggle("hidden",r.route!=="MERGE");if(fu)fu.classList.toggle("hidden",r.route!=="ADDITIONAL_DIAGNOSIS");if(fur)fur.classList.toggle("hidden",r.route!=="ADDITIONAL_DIAGNOSIS");var cb=document.getElementById("copyNextButton");if(cb)cb.classList.toggle("hidden",!(r.nextRequest||r.followUpRequest));if(cb){var isWriter=r.route==="WRITER";cb.textContent=isWriter?"aWriterへの依頼文をコピー":"次の処置内容をコピー";/* direct inline copy handler retained */};var closeBtn=document.getElementById("closeMonitoringButton");if(closeBtn)closeBtn.classList.toggle("hidden",r.route!=="CLOSE_MONITORING");window.sbmCloseMonitoringData=r.route==="CLOSE_MONITORING"?r:null;var restoreBtn=document.getElementById("restoreCompleteButton");if(restoreBtn)restoreBtn.classList.toggle("hidden",r.route!=="RESTORE");window.sbmRestoreData=r.route==="RESTORE"?r:null;if(r.route==="ADDITIONAL_DIAGNOSIS"){var f=document.getElementById("followUpRequest");if(f)f.value=r.followUpRequest||r.nextRequest||"";}var target=r.route==="WRITER"?w:r.route==="MERGE"?g:ns;if(target&&target.scrollIntoView)window.setTimeout(function(){target.scrollIntoView({behavior:"smooth",block:"start"})},80)}' +
     'function completeCloseMonitoring(){var d=window.sbmCloseMonitoringData||{},b=document.getElementById("closeMonitoringButton"),s=document.getElementById("nextStatus");if(b){b.disabled=true;b.textContent="完了登録中…"}if(s){s.className="status";s.textContent="モニター終了を登録しています…"}google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){if(b){b.disabled=false;b.textContent="モニターを終了して完了登録"}if(s){s.className="status error";s.textContent=r&&r.message?r.message:"完了登録に失敗しました。"}return}if(s){s.className="status ok";s.textContent=r.message||"完了として登録しました。"}if(b){b.disabled=true;b.textContent="完了登録済み"}}).withFailureHandler(function(e){if(b){b.disabled=false;b.textContent="モニターを終了して完了登録"}if(s){s.className="status error";s.textContent=e&&e.message?e.message:String(e)}}).sbmDoctorCompleteCloseMonitoring(d.caseId||"",d.articleId||"",d.articleUrl||"",d.historyId||"")}' +
     'function completeRestore(){var d=window.sbmRestoreData||{},b=document.getElementById("restoreCompleteButton"),st=document.getElementById("nextStatus");if(!d.historyId){st.className="status error";st.textContent="復元元の改善履歴IDを確認できません。";return}b.disabled=true;b.textContent="登録中…";st.className="status";st.textContent="原状復帰完了を登録し、新しい経過観察を開始しています…";google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="原状復帰の完了を登録";st.className="status error";st.textContent=r&&r.message?r.message:"登録できませんでした。";return}b.style.display="none";st.className="status ok";st.textContent=r.message||"原状復帰を登録しました。";progress(5)}).withFailureHandler(function(e){b.disabled=false;b.textContent="原状復帰の完了を登録";st.className="status error";st.textContent=e&&e.message?e.message:String(e)}).sbmDoctorCompleteRestore(d.caseId||"",d.articleId||"",d.articleUrl||"",d.historyId||"")}' +
-    'function sbmSafeRegisterDoctorResult(){var result=document.getElementById("doctorResult"),req=document.getElementById("doctorRequest"),st=document.getElementById("registerStatus"),b=document.getElementById("registerButton");var raw=result?result.value.trim():"";if(!raw){if(st){st.className="status error";st.textContent="aDoctorの回答全文、または診断結果JSONを貼り付けてください。"}return}if(b){b.disabled=true;b.textContent="処理中…"}if(st){st.className="status";st.textContent="aDoctor診断結果を登録しています…"}google.script.run.withSuccessHandler(function(r){if(b){b.disabled=false;b.textContent="診断結果を登録して次へ進む"}if(!r||!r.ok){if(st){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。"}return}if(st){st.className="status ok";st.textContent=r.message||"診断結果を登録しました。"}sbmSafeShowDoctorNext(r)}).withFailureHandler(function(e){if(b){b.disabled=false;b.textContent="診断結果を登録して次へ進む"}if(st){st.className="status error";st.textContent=e&&e.message?e.message:String(e)}}).sbmDoctorRegisterResultWithCheckpoint(req?req.value:"",raw)}' +
+    'function sbmSafeRegisterDoctorResult(){var result=document.getElementById("doctorResult"),req=document.getElementById("doctorRequest"),st=document.getElementById("registerStatus"),b=document.getElementById("registerButton");var raw=result?result.value.trim():"";if(!raw){if(st){st.className="status error";st.textContent="aDoctorの回答全文、または診断結果JSONを貼り付けてください。"}return}if(b){b.disabled=true;b.textContent="処理中…"}if(st){st.className="status";st.textContent="aDoctor診断結果を登録しています…"}google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){if(b){b.disabled=false;b.textContent="診断結果を登録して次へ進む"}if(st){st.className="status error";st.textContent=r&&r.message?r.message:"処理に失敗しました。"}return}if(st){st.className="status ok";st.textContent=r.message||"診断結果を登録しました。"}if(b){b.disabled=true;b.textContent="登録完了 ✓"}if(result)result.readOnly=true;sbmSafeShowDoctorNext(r)}).withFailureHandler(function(e){if(b){b.disabled=false;b.textContent="診断結果を登録して次へ進む"}if(st){st.className="status error";st.textContent=e&&e.message?e.message:String(e)}}).sbmDoctorRegisterResultWithCheckpoint(req?req.value:"",raw)}' +
     '</script>' +
     '<script>const resumeMode=' + (resumeMode?'true':'false') + ';' +
     'const requestText=document.getElementById("doctorRequest").value;const savedResponse=document.getElementById("doctorResult").value;let activeRequestText=requestText;function progress(step){for(let i=1;i<=5;i++){const p=document.getElementById("p"+i);if(!p)continue;p.className="pill "+(i<step?"done":i===step?"active":"")}}progress(resumeMode?2:1);function showArticleOpen(show){const x=document.getElementById("articleOpenSection");if(x)x.classList.toggle("hidden",!show)}function scrollNextAction(sectionId,buttonId){window.setTimeout(function(){const b=buttonId?document.getElementById(buttonId):null;const sec=sectionId?document.getElementById(sectionId):null;const target=b||sec;if(target)target.scrollIntoView({behavior:"smooth",block:b?"end":"start"})},60)}' +
@@ -19825,7 +19927,7 @@ function sbmDoctorBuildEvidencePackage_(ctx, payload) {
   evidenceMark('cannibalization');
   var siteImpact = sbmDoctorFetchSiteImpactSummary_();
   evidenceMark('site_impact');
-  var comparison = sbmDoctorComparisonWindow_(payload.improvement_context, performance);
+  var comparison = sbmDoctorComparisonWindow_(payload.improvement_context, performance, sbmHistory);
   evidenceMark('comparison_window');
 
   var quality = sbmDoctorValidateEvidencePackage_({
@@ -19994,7 +20096,7 @@ function sbmDoctorSearchConsoleForUrl_(property,baseBody,url,preferredUrl){
   for(var i=0;i<candidates.length;i++){
     var body=JSON.parse(JSON.stringify(baseBody||{}));
     body.dimensionFilterGroups=[{filters:[{dimension:'page',operator:'equals',expression:candidates[i]}]}];
-    last=sbmSearchConsoleApiRequest_(property,body)||{};
+    last=sbmV972SharedDoctorRequest_(property,body)||{};
     var rows=last.rows||[], clicks=0, impressions=0;
     rows.forEach(function(r){clicks+=Number(r.clicks||0);impressions+=Number(r.impressions||0);});
     trace.push({url:candidates[i],row_count:rows.length,clicks:clicks,impressions:impressions,has_metrics:(clicks>0||impressions>0)});
@@ -20214,12 +20316,8 @@ function sbmDoctorMainQueryFreshness_(mainQuery,title){
   var old=years.map(Number).filter(function(y){return y<current;}).sort()[0]||null;
   return old?{warning:true,query_year:old,current_year:current,message:'メインクエリに古い年号「'+old+'」が残っています。記事の現在の役割と検索実績を確認し、必要ならメインクエリを見直してください。'}:{warning:false,query_year:null,current_year:current};
 }
-function sbmDoctorComparisonWindow_(improvement,performance){
-  var elapsed=improvement&&improvement.elapsed_days!==null?Number(improvement.elapsed_days):null;
-  var period=28, complete=elapsed===null?null:elapsed>=period;
-  var nextDate=null;
-  if(improvement&&improvement.improvement_date){var d=new Date(improvement.improvement_date+'T00:00:00+09:00');if(!isNaN(d.getTime())){d.setDate(d.getDate()+period);nextDate=Utilities.formatDate(d,SBM_DEFAULTS.TIMEZONE,'yyyy-MM-dd');}}
-  return {comparison_period_days:period,post_change_days:elapsed,comparison_window_complete:complete,comparison_period_valid:elapsed===null?null:complete===true,next_measurement_date:nextDate,note:elapsed===null?'改善履歴がないため、改善前後比較は対象外です。':complete===false?'改善後28日に達していないため、直近28日値には改善前データが混在する可能性があります。正式な改善前後判定を保留してください。':'同じ長さの比較期間として評価できます。'};
+function sbmDoctorComparisonWindow_(improvement,performance,history){
+  return sbmV972DoctorWindow_(improvement,history);
 }
 
 /**
@@ -22899,6 +22997,7 @@ function sbmDoctorRegisterUserConfirmationAndBuildFollowUp(caseId,resultCode,raw
       var source={article:{article_id:articleId,url:articleUrl,title:String(rec.values[rec.hm['記事タイトル']-1]||'')}};
       // 既存の経過観察開始処理を再利用。状態管理・日次処理の実装自体は変更しない。
       if(userMonitor){var days=sbmDoctorMonitoringReviewDays_(doctor,n);var explicit=String(doctor.reexamination&&doctor.reexamination.review_date||'').trim();n.reviewDate=/^\d{4}-\d{2}-\d{2}$/.test(explicit)?explicit:(n.reviewDate||sbmDateAfterDaysText_(days));}
+      n.v972UserActionCompleted=userMonitor&&!isKeepUrlInspection&&resultCode==='CONFIRMATION_ALL_OK';
       var monitor=sbmDoctorStartExtendedMonitoring_(source,doctor,n);
       var fresh=sbmDoctorFindCaseRow_(caseId);if(!fresh)throw new Error('経過観察のCaseを確認できません。');
       function update(k,v){if(fresh.hm[k])fresh.values[fresh.hm[k]-1]=v;}
@@ -25203,7 +25302,7 @@ function sbmDoctorProcessSiteWideBatchChunk_(o,startIndex,chunkSize){
     });
     if(r.route==='MONITOR'&&u.relatedArticles&&u.relatedArticles.length){
       u.relatedArticles.forEach(function(a){
-        try{sbmSetArticleWorkStateByIdentity_(a.article_id,a.article_url||a.url||'','👀 モニター中');}catch(ignoreRelated){}
+        try{/* Related articles are not independently registered for monitoring. Preserve their current state. */}catch(ignoreRelated){}
       });
     }
     results.push({
@@ -25283,7 +25382,7 @@ function sbmDoctorSubmitSiteDiagnosisResult(rawText){
       try{
         var r=sbmDoctorProcessSiteDiagnosisSingleResult_(u.doctor);counts[r.route]=(counts[r.route]||0)+1;
         if(r.request)actions.push({route:r.route,request:r.request,caseId:r.caseId,articleUrl:r.articleUrl,articleTitle:r.articleTitle||''});
-        if(r.route==='MONITOR'&&u.relatedArticles&&u.relatedArticles.length){u.relatedArticles.forEach(function(a){try{sbmSetArticleWorkStateByIdentity_(a.article_id,a.article_url||a.url||'','👀 モニター中');}catch(ignoreRelated){}});}
+        if(r.route==='MONITOR'&&u.relatedArticles&&u.relatedArticles.length){u.relatedArticles.forEach(function(a){try{/* Related articles are not independently registered for monitoring. Preserve their current state. */}catch(ignoreRelated){}});}
       }catch(eUnit){errors.push(String(u.doctor.case_id||'')+'：'+String(eUnit&&eUnit.message?eUnit.message:eUnit));}
     });
     if(errors.length)throw new Error('一括登録の途中でエラーが発生しました。\n'+errors.join('\n'));
@@ -32269,7 +32368,7 @@ function sbmV963PlaceRank_(home,data,count,props){
 function sbmV966ReviewDay_(value){
   if(value instanceof Date && !isNaN(value.getTime()))return Utilities.formatDate(value,SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
   var s=String(value||'').trim();
-  var m=s.match(/^(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})(?:日)?(?:[ T].*)?$/);
+  var m=s.match(/^(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})(?:日)?(?:[（(][月火水木金土日](?:曜日)?[）)](?:朝|昼|夜)?(?:\d{1,2}:\d{2})?)?(?:[ T].*)?$/);
   if(!m)return '';
   var y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]);
   var dt=new Date(Date.UTC(y,mo-1,d));
@@ -32298,7 +32397,7 @@ function sbmV967ExplicitReviewDay_(doctor){
   var confirmedUserMonitor=code==='MONITORING'&&!!String(doctor['確認日時']||'').trim()&&sbmDoctorUserTreatmentMonitor_(parsed);
   if(intent.some(function(x){return /^(WRITER|MERGE|RESTORE|NORMAL_CLOSE|CLOSE_MONITORING|KEEP)$/.test(x)||(x==='USER_CONFIRMATION'&&!confirmedUserMonitor);}))return '';
   if(confirmedUserMonitor&&doctor['再診予定日']&&(re.required===true||re.review_date||re.review_after_days||rs.next_review_target_date||rs.next_review_after_days))return sbmV966ReviewDay_(doctor['再診予定日']);
-  var explicit=rs.next_review_target_date||re.recommended_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
+  var explicit=rs.next_review_target_date||re.target_date||re.recommended_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
   if(explicit)return sbmV966ReviewDay_(explicit);
   // Explicit relative review interval only; never infer from a populated sheet date alone.
   var days=Number(rs.next_review_after_days||rs.review_after_days||re.review_after_days||(parsed.next_review||{}).review_after_days||0);
@@ -32403,4 +32502,239 @@ function sbmV969DoctorActionGuard_(doctor,hid){
   var action=String(doctor['治療アクション']||'').trim().toUpperCase();
   if(code==='MONITORING'&&action==='TREATMENT_RECOMMENDED'&&hid&&String(doctor['改善履歴ID']||'').trim()===hid)return false;
   return /IN_PROGRESS|PENDING|WAITING|REQUESTED|TREATMENT|WRITER|MERGE|USER_CONFIRMATION/.test(code+' '+action);
+}
+/** v9.7.2 measurement window engine (development candidate; not connected to production daily processing). */
+function sbmV972IsoDay_(s){
+  if(Object.prototype.toString.call(s)==='[object Date]'&&!isNaN(s.getTime()))return Utilities.formatDate(s,'Asia/Tokyo','yyyy-MM-dd');
+  var m=String(s||'').match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:$|[T\s])/);
+  if(!m)return null;
+  var d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+  if(d.getUTCFullYear()!==+m[1]||d.getUTCMonth()!==+m[2]-1||d.getUTCDate()!==+m[3])return null;
+  return d.toISOString().slice(0,10);
+}
+function sbmV972ShiftDay_(day,offset){var d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10);}
+function sbmV972Windows_(publishedDay,week){
+  var day=sbmV972IsoDay_(publishedDay),n=Number(week)*7;
+  if(!day||[1,2,3,4].indexOf(Number(week))<0)return {ok:false,reason:'INVALID_ANCHOR_DATE_OR_WEEK'};
+  return {ok:true,anchorDay:day,week:Number(week),days:n,
+    before:{startDate:sbmV972ShiftDay_(day,-n),endDate:sbmV972ShiftDay_(day,-1)},
+    after:{startDate:sbmV972ShiftDay_(day,1),endDate:sbmV972ShiftDay_(day,n)}};
+}
+function sbmV972Aggregate_(rows){
+  if(!Array.isArray(rows))return {ok:false,reason:'FETCH_FAILED'};
+  var clicks=0,impressions=0,weightedPosition=0;
+  rows.forEach(function(r){var c=Number(r.clicks||0),i=Number(r.impressions||0),p=Number(r.position||0);clicks+=c;impressions+=i;weightedPosition+=p*i;});
+  return {ok:true,clicks:clicks,impressions:impressions,ctr:impressions?clicks/impressions:0,position:impressions?weightedPosition/impressions:null,zero:impressions===0};
+}
+function sbmV972Compare_(before,after){
+  if(!before||!after||!before.ok||!after.ok)return {ok:false,reason:'DATA_UNAVAILABLE'};
+  return {ok:true,before:before,after:after,clickDelta:after.clicks-before.clicks,
+    impressionDelta:after.impressions-before.impressions,
+    ctrDelta:after.ctr-before.ctr,
+    positionDelta:before.position===null||after.position===null?null:before.position-after.position};
+}
+
+/** Isolated final-data adapter. No article DB reads or writes. */
+function sbmV972FetchDaily_(property,url,start,end,request){
+  if(!property||!/^https?:\/\//i.test(String(url||''))||sbmV972IsoDay_(start)!==start||sbmV972IsoDay_(end)!==end||start>end)return {ok:false,reason:'INVALID_REQUEST'};
+  try{
+    var result=(request||sbmSearchConsoleApiRequest_)(property,{startDate:start,endDate:end,dimensions:['date'],type:'web',dataState:'final',aggregationType:'byPage',rowLimit:25000,dimensionFilterGroups:[{filters:[{dimension:'page',operator:'equals',expression:url}]}]});
+    if(!result||result.responseAggregationType!=='byPage'||(result.rows!==undefined&&!Array.isArray(result.rows)))return {ok:false,reason:'INVALID_RESPONSE'};
+    var seen={},rows=result.rows||[];
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i],day=r.keys&&r.keys[0];
+      if(sbmV972IsoDay_(day)!==day||!day||day<start||day>end||seen[day]||!Number.isFinite(r.clicks)||!Number.isFinite(r.impressions)||r.clicks<0||r.impressions<r.clicks||(r.impressions>0&&(!Number.isFinite(r.position)||r.position<1)))return {ok:false,reason:'INVALID_ROW'};
+      seen[day]=true;
+    }
+    return {ok:true,startDate:start,endDate:end,url:url,rows:rows};
+  }catch(e){return {ok:false,reason:'FETCH_FAILED',message:String(e.message||e)};}
+}
+/** Probe site-wide freshness with all data; first incomplete date is excluded. Conservative delay also applies. */
+function sbmV972FinalCutoff_(property,today,request){
+  if(!property||sbmV972IsoDay_(today)!==today)return {ok:false,reason:'INVALID_REQUEST'};
+  try{
+    var end=sbmV972ShiftDay_(today,-1),start=sbmV972ShiftDay_(today,-14);
+    var result=(request||sbmSearchConsoleApiRequest_)(property,{startDate:start,endDate:end,dimensions:['date'],type:'web',dataState:'all',rowLimit:100});
+    if(!result||!Array.isArray(result.rows)||!result.rows.length)return {ok:false,reason:'FRESHNESS_UNVERIFIED'};
+    var cutoff=sbmV972ShiftDay_(today,-4),first=result.metadata&&result.metadata.first_incomplete_date;
+    if(first){if(sbmV972IsoDay_(first)!==first)return {ok:false,reason:'INVALID_FRESHNESS'};var last=sbmV972ShiftDay_(first,-1);if(last<cutoff)cutoff=last;}
+    var observed=result.rows.map(function(r){return r.keys&&r.keys[0];}).filter(function(d){return d&&sbmV972IsoDay_(d)===d&&d>=start&&d<=end;}).sort();
+    if(!observed.length)return {ok:false,reason:'FRESHNESS_UNVERIFIED'};
+    if(observed[observed.length-1]<cutoff)cutoff=observed[observed.length-1];
+    return {ok:true,cutoff:cutoff};
+  }catch(e){return {ok:false,reason:'FETCH_FAILED'};}
+}
+/** One baseline fetch and one post-period fetch per article, even for four overdue weeks. */
+function sbmV972Collect_(property,url,publishedDay,cutoff,request,cache){
+  var full=sbmV972Windows_(publishedDay,4);
+  if(!full.ok||!cutoff||!cutoff.ok)return {ok:false,reason:'WINDOW_OR_FRESHNESS_UNVERIFIED'};
+  var due=0;for(var n=1;n<=4;n++)if(sbmV972Windows_(publishedDay,n).after.endDate<=cutoff.cutoff)due=n;
+  if(!due)return {ok:false,reason:'NOT_DUE'};
+  var last=sbmV972Windows_(publishedDay,due);
+  var store=sbmV972Cache_(property,url,publishedDay,cache);
+  function ensure(range){return sbmV972EnsureRange_(store,range,request);}
+  var before=ensure(full.before);if(!before.ok)return before;
+  var after=ensure(last.after);if(!after.ok)return after;
+  function slice(range){return sbmV972Aggregate_(Object.keys(store.days).filter(function(d){return d>=range.startDate&&d<=range.endDate&&store.days[d]!==null;}).map(function(d){return store.days[d];}));}
+  var measurements=[];for(var w=1;w<=due;w++){var windows=sbmV972Windows_(publishedDay,w);measurements.push({windows:windows,comparison:sbmV972Compare_(slice(windows.before),slice(windows.after))});}
+  return {ok:true,url:url,baseline28:slice(full.before),measurements:measurements,cache:store};
+}
+
+/** Registration date is an explicit proxy, not a verified publication date. */
+function sbmV972Anchor_(kind, evidence){
+  evidence=evidence||{};
+  var fields={WRITER:'improvement_registered_day',MERGE:'improvement_registered_day',USER_ACTION:'action_registered_day',OBSERVATION:'diagnosis_registered_day',REVIEW:'review_target_day'};
+  var field=fields[kind];
+  if(!field)return {ok:false,reason:'UNKNOWN_TREATMENT'};
+  var day=evidence[field];
+  if(typeof day!=='string'||sbmV972IsoDay_(day)!==day||evidence.confirmed!==true)return {ok:false,reason:'ANCHOR_UNCONFIRMED'};
+  if(kind!=='REVIEW'&&(!evidence.today||sbmV972IsoDay_(evidence.today)!==evidence.today||day>evidence.today))return {ok:false,reason:'INVALID_EVENT_DAY'};
+  return {ok:true,version:2,kind:kind,day:day,source:field,mode:kind==='REVIEW'?'SCHEDULE_ONLY':kind==='OBSERVATION'?'OBSERVATION_ONLY':'EFFECT_MEASUREMENT'};
+}
+function sbmV972PlanWithAnchor_(plan,anchor){
+  if(!anchor||!anchor.ok)throw new Error('Unconfirmed measurement anchor');
+  var out=JSON.parse(JSON.stringify(plan||{}));
+  if(out.measurement_v972){var old=out.measurement_v972.anchor;if(!old||old.day!==anchor.day||old.kind!==anchor.kind||old.source!==anchor.source)throw new Error('Measurement anchor conflict');return out;}
+  out.measurement_v972={version:2,anchor:anchor,measurements:{}};
+  return out;
+}
+function sbmV972ReadPlan_(raw){
+  try{var plan=typeof raw==='string'?JSON.parse(raw):raw;var m=plan&&plan.measurement_v972;if(!m)return {ok:false,reason:'LEGACY_UNVERIFIED'};
+    if(m.version!==2||!m.anchor||!m.anchor.ok||sbmV972IsoDay_(m.anchor.day)!==m.anchor.day||!m.measurements||typeof m.measurements!=='object')return {ok:false,reason:'INVALID_MEASUREMENT_PLAN'};
+    return {ok:true,measurement:m};
+  }catch(e){return {ok:false,reason:'INVALID_MEASUREMENT_PLAN'};}
+}
+function sbmV972Metrics_(c){
+  if(!c||!c.ok||!c.before||!c.after)return null;
+  var b=c.before,a=c.after;
+  return {beforeCtr:b.ctr,currentCtr:a.ctr,beforePos:b.position,currentPos:a.position,beforeClicks:b.clicks,currentClicks:a.clicks,beforeImp:b.impressions,currentImp:a.impressions,ctrDelta:c.ctrDelta,posDelta:c.positionDelta,clickDelta:c.clickDelta,impDelta:c.impressionDelta};
+}
+
+function sbmV972Cache_(property,url,publishedDay,cache){
+  return cache&&cache.property===property&&cache.url===url&&cache.anchor===publishedDay?JSON.parse(JSON.stringify(cache)):{property:property,url:url,anchor:publishedDay,days:{}};
+}
+function sbmV972EnsureRange_(store,range,request){
+    var shared=sbmV972SharedRead_(store.property,store.url);
+    if(shared&&shared.property===store.property&&shared.url===store.url&&shared.days)Object.keys(shared.days).forEach(function(d){if(d>=range.startDate&&d<=range.endDate&&!Object.prototype.hasOwnProperty.call(store.days,d))store.days[d]=shared.days[d];});
+    for(var d=range.startDate;d<=range.endDate;){
+      if(Object.prototype.hasOwnProperty.call(store.days,d)){d=sbmV972ShiftDay_(d,1);continue;}
+      var start=d,end=d;
+      while(end<range.endDate&&!Object.prototype.hasOwnProperty.call(store.days,sbmV972ShiftDay_(end,1)))end=sbmV972ShiftDay_(end,1);
+      var result=sbmV972FetchDaily_(store.property,store.url,start,end,request);if(!result.ok)return result;
+      for(var x=start;x<=end;x=sbmV972ShiftDay_(x,1))store.days[x]=null;
+      result.rows.forEach(function(r){store.days[r.keys[0]]={clicks:r.clicks,impressions:r.impressions,position:r.position||0};});
+      d=sbmV972ShiftDay_(end,1);
+    }return {ok:true};
+  }
+
+function sbmV972PrefetchBaseline_(property,url,day,cutoff,request,cache){
+  var w=sbmV972Windows_(day,4);
+  if(!w.ok||!cutoff||!cutoff.ok||sbmV972IsoDay_(cutoff.cutoff)!==cutoff.cutoff)return {ok:false,reason:'FRESHNESS_UNVERIFIED'};
+  var end=cutoff.cutoff<w.before.endDate?cutoff.cutoff:w.before.endDate;
+  if(end<w.before.startDate)return {ok:false,reason:'NOT_DUE'};
+  var store=sbmV972Cache_(property,url,day,cache);
+  var result=sbmV972EnsureRange_(store,{startDate:w.before.startDate,endDate:end},request);
+  return result.ok?{ok:true,cache:store}:result;
+}
+
+// Never certify a rolling comparison from elapsed days alone.
+function sbmV972DoctorWindow_(improvement,history){
+  var id=String(improvement&&improvement.improvement_history_id||'');
+  var matches=(history||[]).filter(function(h){return id&&String(h['改善履歴ID']||'')===id;});
+  var out={comparison_period_days:28,post_change_days:null,comparison_window_complete:false,comparison_period_valid:false,next_measurement_date:null,note:'同一期間の確定測定データが確認できないため、改善前後の正式判定は保留してください。'};
+  if(matches.length!==1)return out;
+  var h=matches[0],p=sbmV972ReadPlan_(h['改善計画JSON']);
+  if(!p.ok||p.measurement.anchor.mode!=='EFFECT_MEASUREMENT')return out;
+  var w=sbmV972Windows_(p.measurement.anchor.day,4),m=p.measurement.measurements['4'];
+  out.next_measurement_date=w.after.endDate;
+  if(!h['4回目測定日時']||!m||!m.windows||JSON.stringify(m.windows)!==JSON.stringify(w)||!sbmV972Metrics_(m.comparison))return out;
+  var c=m.comparison;
+  function metric(x){
+    if(!x||!x.ok||!Number.isFinite(x.clicks)||!Number.isFinite(x.impressions)||x.clicks<0||x.impressions<x.clicks||!Number.isFinite(x.ctr)||Math.abs(x.ctr-(x.impressions?x.clicks/x.impressions:0))>1e-9)return null;
+    if(x.impressions?(!Number.isFinite(x.position)||x.position<1):x.position!==null)return null;
+    return {clicks:x.clicks,impressions:x.impressions,ctr:x.ctr,position:x.position};
+  }
+  var b=metric(c.before),a=metric(c.after);
+  if(!b||!a)return out;
+  function delta(x,y){return x===null||y===null?null:Number((x-y).toFixed(6));}
+  improvement.before=b;improvement.current=a;
+  improvement.improvement_date=p.measurement.anchor.day;
+  improvement.changes={clicks_change:delta(a.clicks,b.clicks),impressions_change:delta(a.impressions,b.impressions),ctr_change:delta(a.ctr,b.ctr),position_change:delta(a.position,b.position)};
+  out.comparison_window_complete=true;
+  out.comparison_period_valid=true;
+  out.post_change_days=28;
+  out.next_measurement_date=null;
+  out.note='改善完了登録日を基準とする前後28日間の確定値。登録日は実公開日の代理値です。';
+  return out;
+}
+
+// Only the explicit confirmation registration path can supply user-action provenance.
+function sbmV972DoctorRegistrationPlan_(plan,userAction,day){
+  var kind=userAction===true?'USER_ACTION':'OBSERVATION';
+  return sbmV972PlanWithAnchor_(plan,sbmV972Anchor_(kind,{action_registered_day:day,diagnosis_registered_day:day,today:day,confirmed:true}));
+}
+function sbmV972ObservationRoute_(h){
+  var route=String(h['改善経路']||'');
+  return route==='Creator Direct'||/^(?:a?Doctor)(?:再診|診断)→経過観察$/.test(route)||/WAIT \/ MONITOR/.test(String(h['変更箇所']||''));
+}
+
+// Reservation must belong to the current history, not an earlier Doctor case.
+function sbmV972LinkedReviewDay_(h,doctor){
+  var id=String(h['改善履歴ID']||'').trim();
+  return id&&id===String(doctor['改善履歴ID']||'').trim()&&String(h['改善経路']||'')!=='Creator Direct'?sbmV967ExplicitReviewDay_(doctor):'';
+}
+// Legacy dates are used only to schedule a fresh diagnosis, never as a measurement anchor.
+function sbmV972LegacyReviewDue_(plan,h,state,today){
+  if(plan.reason!=='LEGACY_UNVERIFIED'||sbmV972ObservationRoute_(h))return false;
+  var day=sbmV972IsoDay_(h['改善日']);
+  if(!day)return false;
+  return sbmV972ShiftDay_(day,Math.max(4,Number(state.target)||4)*7).replace(/-/g,'')<=today;
+}
+
+// Share only exact, finalized page/day requests within this document. Cache eviction is harmless.
+function sbmV972SharedKey_(property,url){
+  return 'v972daily:'+Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify([property,url])));
+}
+function sbmV972SharedRead_(property,url){
+  try{return JSON.parse(CacheService.getDocumentCache().get(sbmV972SharedKey_(property,url))||'null');}catch(e){return null;}
+}
+function sbmV972SharedWrite_(store){
+  try{CacheService.getDocumentCache().put(sbmV972SharedKey_(store.property,store.url),JSON.stringify(store),21600);}catch(e){}
+}
+function sbmV972SharedDoctorRequest_(property,body){
+  var groups=body.dimensionFilterGroups||[], filters=groups.length===1?groups[0].filters||[]:[], f=filters[0];
+  if(JSON.stringify(body.dimensions)!=='["date"]'||filters.length!==1||!f||f.dimension!=='page'||f.operator!=='equals'||Object.keys(body).some(function(k){return ['startDate','endDate','dimensions','rowLimit','dimensionFilterGroups'].indexOf(k)<0;})||body.rowLimit!==25000)return sbmSearchConsoleApiRequest_(property,body);
+  if(!property||!/^https?:\/\//i.test(String(f.expression||''))||sbmV972IsoDay_(body.startDate)!==body.startDate||sbmV972IsoDay_(body.endDate)!==body.endDate||body.startDate>body.endDate||(groups[0].groupType&&groups[0].groupType!=='and'))return sbmSearchConsoleApiRequest_(property,body);
+  var today=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd'),cutoff=sbmV972FinalCutoff_(property,today);
+  if(!cutoff.ok||body.endDate>cutoff.cutoff)return sbmSearchConsoleApiRequest_(property,body);
+  var store=sbmV972Cache_(property,f.expression,'shared',null), shared=sbmV972SharedRead_(property,f.expression);
+  if(shared&&shared.property===property&&shared.url===f.expression&&shared.days)store.days=shared.days;
+  var result=sbmV972EnsureRange_(store,{startDate:body.startDate,endDate:body.endDate});
+  if(!result.ok)return sbmSearchConsoleApiRequest_(property,body);
+  sbmV972SharedWrite_(store);
+  return {responseAggregationType:'byPage',rows:Object.keys(store.days).sort().filter(function(d){return d>=body.startDate&&d<=body.endDate&&store.days[d]!==null;}).map(function(d){var r=store.days[d];return {keys:[d],clicks:r.clicks,impressions:r.impressions,position:r.position,ctr:r.impressions?r.clicks/r.impressions:0};})};
+}
+
+function sbmV972LegacyDisplay_(state){return "旧参考："+(state.count>0?String(state.latestJudgment||"未判定"):"測定待ち");}
+
+// UAT5: rolling performance and fixed-window effect evidence must never mix.
+function sbmV972FinalizeDoctorComparison_(payload){
+  var i=payload.improvement_context;
+  if(!i)return;
+  var sc=payload.evidence_package&&payload.evidence_package.search_console;
+  var w=sc&&sc.comparison_window;
+  if(w&&w.comparison_period_valid===true&&w.comparison_window_complete===true){
+    i.measurement_status='COMPLETE';
+    return;
+  }
+  i.legacy_reference={before:i.before||null,note:'旧参考値。比較期間未確認のため改善効果の判定には使用しない。'};
+  i.before={clicks:null,impressions:null,ctr:null,position:null};
+  i.current={clicks:null,impressions:null,ctr:null,position:null};
+  i.changes={clicks_change:null,impressions_change:null,ctr_change:null,position_change:null};
+  i.sbm_judgement='UNKNOWN';
+  i.measurement_status='INCOMPLETE_OR_UNAVAILABLE';
+  i.effect_conclusion='UNDETERMINED';
+  var instruction='正式な改善効果は未確定です。旧参考値と現在値を比較して効果や原状復帰を判定しないでください。日別データによる暫定比較は同じ日数とし、基準日を除外し、基準日が未確認ならその旨を明記してください。現在の検索状況・記事品質からKEEP・IMPROVE・RESTOREを判断し、根拠不足ならKEEPまたは経過観察を選択してください。旧方式の4回目測定を前提とせず、経過観察の場合は再診予定日を指定してください。';
+  if(i.restoration_safety)i.restoration_safety.instruction=instruction;
+  if(payload.return_contract&&payload.return_contract.post_improvement_decision)payload.return_contract.post_improvement_decision.instruction=instruction;
 }

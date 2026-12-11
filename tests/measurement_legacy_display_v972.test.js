@@ -1,0 +1,10 @@
+const assert=require('assert'),fs=require('fs'),vm=require('vm');
+const src=fs.readFileSync('apps-script/Code.gs','utf8'),c=vm.createContext({});vm.runInContext(src,c);
+assert.equal(c.sbmV972LegacyDisplay_({count:3,latestJudgment:'大きく改善'}),'旧参考：大きく改善');
+assert.equal(c.sbmV972LegacyDisplay_({count:0}),'旧参考：測定待ち');
+const a=['A1','A2','A3'].map(id=>({'ArticleID':id,'作業状態':'モニター中'}));
+const r=c.sbmHomeCurrentTreatmentStats_([{'ArticleID':'A1','判定':'旧参考：大きく改善'},{'ArticleID':'A2','判定':'改善'},{'ArticleID':'A3','判定':'追加経過観察'}],a);
+assert.equal(r.total,3);assert.equal(r.legacyReferenceCount,1);assert.equal(r.counts['大きく改善'],0);assert.equal(r.counts['改善'],1);assert.equal(r.counts['追加経過観察'],1);
+assert(src.includes('if(legacyReference972){ctrDelta=posDelta=clickDelta=impDelta=null;}'));
+assert(src.includes('if(reserved972||v972Hold)'));
+console.log('legacy display tests passed');
