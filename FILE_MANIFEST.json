@@ -9,7 +9,7 @@
   },
   {
     "path": "APPLY-INSTRUCTIONS.md",
-    "sha256": "7915a7eafb5159565fb4ef856a4cbe828ec23bfa012d086f0610ecd4cdec01ae"
+    "sha256": "74c5f191e02d43b31fd30077c9cf9eede0df2dc916de9ccc4daae69d34b71c63"
   },
   {
     "path": "APPLY-v5.14.10.md",
@@ -57,7 +57,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "fdaa3327f1a975958c86842fa4dd045a9319584eff1dc20a06e06e52b860b924"
+    "sha256": "c2f11da7a0d730289b7c343291ebee1e3986dfa071847de5db37d7b363d5bb2f"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -70,6 +70,10 @@
   {
     "path": "EDITION_POLICY.md",
     "sha256": "60acb3b73184b8268ebdb7af97f9d2c66b6edd3ca72785c7fb889555b8c48eef"
+  },
+  {
+    "path": "FILE_MANIFEST.txt",
+    "sha256": "a92f1c2b1c713a9d822096b6b590ae4e3705c5490e26c88c7f71507a8b78b0e5"
   },
   {
     "path": "GITHUB-COMMIT-v9.1.27.txt",
@@ -102,6 +106,18 @@
   {
     "path": "GITHUB-COMMIT-v9.7.2.txt",
     "sha256": "2233628abb5c25fa9f514f901aef95e9d5e46f70634648b986503090cfd80657"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.7.5.txt",
+    "sha256": "8be0f5aa099a33f2218bb222e385f435c8a468ab7f7fb05922427ba3775e8b94"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.7.6.txt",
+    "sha256": "8f341e74e90cd81c844cdf7276a9f7a28197617caf62ba330e1994d71e003f15"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.8.0.txt",
+    "sha256": "c2f11da7a0d730289b7c343291ebee1e3986dfa071847de5db37d7b363d5bb2f"
   },
   {
     "path": "GITHUB-RELEASE-NOTES-v6.1.42.md",
@@ -1689,7 +1705,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "cd6769be73b24adca287ff8f8761a45feccc0be4700061408a0fd7ef17b8dc71"
+    "sha256": "29b640c51f5cf72d981a2ed4aac581cf99255b527d5deba4959c9a34602b42a0"
   },
   {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
@@ -2017,7 +2033,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "bdbb55a96300cfb1a96a61b27fbb7e4c211edc30b2442e291fd45fa64a3b4e65"
+    "sha256": "8d4b41cf7ce443a213a180fcac36739f56f29330ee3de417c4d7f48359f58bb5"
   },
   {
     "path": "README.txt",
@@ -5696,6 +5712,22 @@
     "sha256": "c4214b11acfc5101c7be615ee787ebc94696e426df7ec1d5928527e5ef6b4daa"
   },
   {
+    "path": "RELEASE_NOTES_v9.7.3.md",
+    "sha256": "38b70c8820e678055850bb462b0b9bb19396f74b71e63248759eaea96266458d"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.7.5.md",
+    "sha256": "28150ea23202425736e92c9463f44a7c591b013f22aea45cfb8f10e76484b587"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.7.6.md",
+    "sha256": "03acac62f089005dd0d32b43dd4dcb775d97ee522f092b7bec664699788acf0b"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.8.0.md",
+    "sha256": "0bb1db97bfb650ee2e6cfc5fbd44ad1692d481de57bcc50bf487331427969ee2"
+  },
+  {
     "path": "RELEASE_STATUS_v9.6.3.md",
     "sha256": "0e81b9a34c60a3705687b58907de243c125fb8c1aa2f4f68ce3425201212b3f0"
   },
@@ -5941,7 +5973,7 @@
   },
   {
     "path": "VERSION",
-    "sha256": "c7a4eada81d0c7d613e2425f5e76ea88e58506dda6afecf06a366928b0f51495"
+    "sha256": "4638222206a07196f5bedaed5dc97704ae3b3a5f9b2a4531b6f41c94a81ae22d"
   },
   {
     "path": "VERSION-AUDIT-v5.10.1.md",
@@ -6373,7 +6405,7 @@
   },
   {
     "path": "apps-script/Code.gs",
-    "sha256": "a26db9b4f12f8e17133866b6e6c2ab5c52e51f17536af78f5a05e3bcaeca1d72"
+    "sha256": "1c7800e8af695d5c3f6c58979f1b673345b2db1c13ed8cc8493d919786214780"
   },
   {
     "path": "apps-script/appsscript.json",
@@ -6629,15 +6661,15 @@
   },
   {
     "path": "distribution/DISTRIBUTION_POLICY.md",
-    "sha256": "b836dd4f0ae61a1a001745d0beadbff1f5ea3a03822d9a6095eecaa9eb78352e"
+    "sha256": "5c9876abbbc03e49a6353149957f56fae1a67cd235e289459a7f5194e6ea9308"
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "9510b536d9c68a8960964d717d8d3c644b2d48b6107ed5a25444f159a9f8c824"
+    "sha256": "5efa5f52e21c183dd98bb5edff02a8da395160e447a550c5808b4f4bc8e8d857"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
-    "sha256": "b92c3a1c00571ae2c56c525cbabb6494ed41740bf94bf9e1f44f1358ad8bae70"
+    "sha256": "f1d9d30261cd3696a8374890567c7debf0da5342cc1700181d9e8a52fe645117"
   },
   {
     "path": "distribution/appsscript.json",
@@ -6828,12 +6860,12 @@
     "sha256": "a997ed7d3d932148e53d326455aa9ba590886dc1270b120731cd24469b253aae"
   },
   {
-    "path": "docs/daily-workflow/index.md",
-    "sha256": "b15344b77c83320624803171b9af513858018a21e9e26eadae7d482605a22969"
-  },
-  {
     "path": "docs/daily-workflow.md",
     "sha256": "e49fb76ec206de1c22dc117a2a75096490ea793b28d0bd8c26feaafdc5efbdec"
+  },
+  {
+    "path": "docs/daily-workflow/index.md",
+    "sha256": "b15344b77c83320624803171b9af513858018a21e9e26eadae7d482605a22969"
   },
   {
     "path": "docs/download.md",
@@ -6844,20 +6876,20 @@
     "sha256": "bfc42f8b49f3e1fa8a9e0c6cc52ac555b396e42b4b79c8ce74712ae6fabb9e20"
   },
   {
-    "path": "docs/faq/index.md",
-    "sha256": "c4edd348ff675a992460e04c6b5264fd9c45dc39fc0bc77a596604119285a967"
-  },
-  {
     "path": "docs/faq.md",
     "sha256": "fb8895bbeb5106b1e6ea587b54862e32f3887e693486a86fc8aaf7c8b53a8cd7"
   },
   {
-    "path": "docs/getting-started/index.md",
-    "sha256": "de8a1159c73ce595fc2dbec7be18628974c24e2527b5057538a08f5c2e3cf083"
+    "path": "docs/faq/index.md",
+    "sha256": "c4edd348ff675a992460e04c6b5264fd9c45dc39fc0bc77a596604119285a967"
   },
   {
     "path": "docs/getting-started.md",
     "sha256": "8908455958fb09919997b642de3396b3150a85b0200258e1e7c2ff2433fec22d"
+  },
+  {
+    "path": "docs/getting-started/index.md",
+    "sha256": "de8a1159c73ce595fc2dbec7be18628974c24e2527b5057538a08f5c2e3cf083"
   },
   {
     "path": "docs/google-cloud-api-guide.md",
@@ -6900,6 +6932,14 @@
     "sha256": "e26658f27c056eabb51cb1c1904201e2980ee9e971fd017c54860285581e9573"
   },
   {
+    "path": "docs/setup-guide.md",
+    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
+  },
+  {
+    "path": "docs/setup.html",
+    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
+  },
+  {
     "path": "docs/setup/article-db-foundation.md",
     "sha256": "c3f85876300981507686c5fb4c0aac18c3fb09c0524fa355766f3295e57462e3"
   },
@@ -6928,14 +6968,6 @@
     "sha256": "3debc2f280b85cb46865558a51dbbec09df0a38368bc55b089f78bd40923ec0e"
   },
   {
-    "path": "docs/setup-guide.md",
-    "sha256": "061efd79355133b07ca5253ad1c79a8c43be6bdd757b626dd8361d70e949d65e"
-  },
-  {
-    "path": "docs/setup.html",
-    "sha256": "1f1b25218ef0513ca9c319b77be8e462090b3ce4e10f3a9370afbe5912935e7d"
-  },
-  {
     "path": "docs/spreadsheet-guide.md",
     "sha256": "6c089cbe99ff4104887698da7daea77a2c874590f1572c99cb23b2dfffaa023f"
   },
@@ -6946,6 +6978,14 @@
   {
     "path": "docs/todays-improvement.html",
     "sha256": "febaa74b6beb8d716a2cdf0c349f88414a32e69802d4f5244c7a032dc9e43599"
+  },
+  {
+    "path": "docs/troubleshooting.html",
+    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
+  },
+  {
+    "path": "docs/troubleshooting.md",
+    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/troubleshooting/common-errors.md",
@@ -6966,14 +7006,6 @@
   {
     "path": "docs/troubleshooting/urlfetch-auth.md",
     "sha256": "06482d76ef7657d8cf4a052cb3993def516933b7b22e1aa850e61758184802c7"
-  },
-  {
-    "path": "docs/troubleshooting.html",
-    "sha256": "d5ce22144e1921c884c95ed3947b49b4ab7895133c758574a14819d2d5283817"
-  },
-  {
-    "path": "docs/troubleshooting.md",
-    "sha256": "b80ab072be7802f0f5daf0da094bb8fa570aae41237bd81f60cf10cba1524cc5"
   },
   {
     "path": "docs/user-guide/data-list.md",
@@ -7004,12 +7036,12 @@
     "sha256": "8f3f80a57111dd820de9575dc412343ee7ee79153bf85be716b9ee83552f2c6d"
   },
   {
-    "path": "docs/user-guide/todays-improvement/index.md",
-    "sha256": "ca2c1a7470c3d201da9861849acfe59709698122d8ec4b6c91c7643713010140"
-  },
-  {
     "path": "docs/user-guide/todays-improvement.md",
     "sha256": "33608c8347948f51e3f1004f164412bda5ea59b5ba76ade16af7cfc28d4521e9"
+  },
+  {
+    "path": "docs/user-guide/todays-improvement/index.md",
+    "sha256": "ca2c1a7470c3d201da9861849acfe59709698122d8ec4b6c91c7643713010140"
   },
   {
     "path": "fixture_A000002.json",

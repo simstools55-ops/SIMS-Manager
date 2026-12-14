@@ -1,11 +1,11 @@
 {
   "product": "SIMS Manager",
-  "repository_version": "9.7.2",
+  "repository_version": "9.8.0",
   "template": {
     "name": "SIMS Manager（SBM）配布用マスター",
     "verified_display_version": "9.7.2",
-    "status": "OPERATOR_MASTER_AUDIT_PASSED",
-    "distribution_allowed": true,
+    "status": "UAT_NOT_APPROVED",
+    "distribution_allowed": false,
     "reference_note": "運営者確認による表示・初期設定・コピー許可監査済み。実際の配布リンクは会員サイトで運営者が確認・掲載する。クラウド上のコードのハッシュ照合と新規コピー実機試験は未実施。"
   },
   "distribution_sources": [

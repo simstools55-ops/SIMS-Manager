@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.7.2
- * Release summary: v9.7.2 UAT candidate - fixed measurement windows.
+ * Current version: 9.8.0
+ * Release summary: v9.8.0 stability candidate; growth snapshot retained.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.7.2';
+const SBM_VERSION = '9.8.0';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -345,7 +345,7 @@ function sbmOpenDailyUpdateDialog() {
     + 'function startDaily(){terminal=false;el("runBtn").disabled=true;el("runBtn").style.display="none";el("cancelBtn").style.display="none";showRunning("STEP 1 / 3　Search Consoleデータ取得中","最新のページデータを取得しています。");google.script.run.withFailureHandler(function(e){showFailure("日次処理 STEP 1 の準備またはSearch Console取得に失敗しました。",e,true);}).withSuccessHandler(function(fetch){if(terminal)return;showRunning("STEP 2 / 3　データ分析・記事DB更新中","取得済みデータとの差分だけを記事DBへ反映しています。");runAnalysis();}).sbmRunDailyFetchStageFromDialog();}'
     + 'function openCheck(url){if(url)window.open(url,"_blank");}function confirmAndRetry(){el("runBtn").disabled=true;google.script.run.withFailureHandler(function(e){showFailure("設定確認状態の保存に失敗しました。",e,false);}).withSuccessHandler(function(){el("verifyLinks").style.display="none";startDaily();}).sbmMarkGscZeroDataVerification();}function runAnalysis(){if(terminal)return;google.script.run.withFailureHandler(function(e){showFailure("データ分析・記事DB更新に失敗しました。",e,true);}).withSuccessHandler(function(r){if(terminal)return;r=r||{};if(r.verificationRequired){el("spinner").style.display="none";el("message").className="box";el("message").textContent="Search Consoleの設定を確認してください。"+String.fromCharCode(10,10)+(r.message||"");el("note").textContent="各ボタンで設定を確認したあと、「確認後に再実行」を押してください。";var links=r.links||{};el("verifyLinks").style.display="flex";el("gscBtn").onclick=function(){openCheck(links.searchConsole);};el("apiBtn").onclick=function(){openCheck(links.api);};el("scriptBtn").onclick=function(){openCheck(links.appsScript);};el("cancelBtn").textContent="閉じる";el("cancelBtn").style.display="inline-block";el("runBtn").textContent="確認後に再実行";el("runBtn").onclick=confirmAndRetry;el("runBtn").disabled=false;el("runBtn").style.display="inline-block";return;}if(r.dataWaiting){terminal=true;el("spinner").style.display="none";el("message").className="box done";el("message").textContent="Search Consoleのデータがまだ十分にありません。"+String.fromCharCode(10,10)+(r.message||"目安として1週間ほど待ってから、もう一度「日次処理」を実行してください。");el("note").textContent="設定エラーとは限りません。データが蓄積されると日次処理を続けられます。";el("runBtn").style.display="none";el("cancelBtn").textContent="閉じる";el("cancelBtn").style.display="inline-block";return;}if(r.initializationRequired){showRunning("初回の記事DB構築","記事DBがまだありません。"+Number(r.total||0)+"記事を複数回に分けて安全に構築します。");runInitialBuild();return;}if(r.continuationRequired){showRunning("STEP 2 / 3　処理を継続しています",r.message||"実行時間上限を避けるため、保存済み位置から次の処理へ継続します。");setTimeout(runAnalysis,150);return;}showRunning("STEP 3 / 3　改善の推移・完了処理中","改善後の推移を更新し、日次処理の完了状態を確定しています。");google.script.run.withFailureHandler(function(e){showFailure("改善の推移・完了処理に失敗しました。",e,true,3);}).withSuccessHandler(function(x){showComplete(x||{});}).sbmRunDailyFinalizeStageFromDialog();}).sbmRunDailyAnalysisStageFromDialog();}'
     + 'function runInitialBuild(){if(terminal)return;google.script.run.withFailureHandler(function(e){showFailure("記事DBの初回構築に失敗しました。",e,true);}).withSuccessHandler(function(r){if(terminal)return;r=r||{};if(!r.done){showRunning("初回の記事DB構築","記事DBを分割作成しています。 "+Number(r.processed||0)+" / "+Number(r.total||0)+"記事");setTimeout(runInitialBuild,150);return;}showRunning("STEP 2 / 3　データ分析・記事DB更新中","初回構築が完了しました。ランクと今日の改善を確定しています。");setTimeout(runAnalysis,150);}).sbmRunArticleDbInitialBatchFromDialog();}'
-    + 'function openArticleInfo(){google.script.run.withFailureHandler(function(e){el("note").textContent="記事情報の更新画面を開けませんでした："+((e&&e.message)?e.message:String(e));}).sbmOpenArticleInfoUpdate();}function retryFinalize(){terminal=false;el("runBtn").disabled=true;el("runBtn").style.display="none";el("cancelBtn").style.display="none";showRunning("STEP 3 / 3　改善の推移・完了処理を再実行中","STEP 1・2の取得結果は保持したまま、STEP 3だけを再実行しています。");google.script.run.withFailureHandler(function(e){showFailure("改善の推移・完了処理に再度失敗しました。",e,true,3);}).withSuccessHandler(function(r){showComplete(r||{});}).sbmRunDailyFinalizeStageFromDialog();}function showComplete(r){if(terminal)return;terminal=true;var updated=Math.max(0,Number(r.updated||0)),added=Math.max(0,Number(r.added||0)),total=Math.max(0,Number(r.total||0)),outside=Math.max(0,total-updated-added);el("spinner").style.display="none";el("message").className="box done";el("message").innerHTML="✓ 日次処理が完了しました。<div class=result><div class=group><div class=groupTitle>Search Console</div><div class=resultGrid><span>取得行</span><b>"+Number(r.rawRows||0).toLocaleString()+"件</b><span>有効な記事URL</span><b>"+Number(r.validRows||0).toLocaleString()+"件</b></div></div><div class=group><div class=groupTitle>記事DB</div><div class=resultGrid><span>更新記事</span><b>"+updated.toLocaleString()+"件</b><span>更新対象外</span><b>"+outside.toLocaleString()+"件</b><span>新規記事</span><b>"+added.toLocaleString()+"件</b><span>総記事数</span><b>"+total.toLocaleString()+"件</b></div><div class=groupNote>※更新対象外：今回のSearch Consoleデータ取得で対象とならなかった記事です。</div></div><div class=group><div class=groupTitle>改善効果</div><div class=resultGrid><span>モニタ中</span><b>"+Number(r.monitoringCount||0).toLocaleString()+"件</b></div></div><div class=group><div class=groupTitle>処理時間</div><div class=resultGrid><span>Search Console取得</span><b>"+formatTime(r.fetchElapsedSeconds)+"</b><span>分析・処理</span><b>"+formatTime(r.analysisElapsedSeconds)+"</b><span>全体所要時間</span><b>"+formatTime(r.totalElapsedSeconds)+"</b></div></div></div>";var miss=Number(r.articleInfoMissing||0);if(miss>0){el("note").textContent="記事情報が不足している記事が "+miss.toLocaleString()+"件あります。必要に応じて記事管理データベースの更新してください。";el("articleInfoBtn").style.display="inline-block";}else{el("note").textContent="記事情報の不足はありません。結果を確認して「閉じる」を押してください。";el("articleInfoBtn").style.display="none";}el("cancelBtn").textContent="閉じる";el("cancelBtn").classList.add("primaryClose");el("cancelBtn").style.display="inline-block";el("todayBtn").style.display="inline-block";}'
+    + 'function openArticleInfo(){google.script.run.withFailureHandler(function(e){el("note").textContent="記事情報の更新画面を開けませんでした："+((e&&e.message)?e.message:String(e));}).sbmOpenArticleInfoUpdate();}function retryFinalize(){terminal=false;el("runBtn").disabled=true;el("runBtn").style.display="none";el("cancelBtn").style.display="none";showRunning("STEP 3 / 3　改善の推移・完了処理を再実行中","STEP 1・2の取得結果は保持したまま、STEP 3だけを再実行しています。");google.script.run.withFailureHandler(function(e){showFailure("改善の推移・完了処理に再度失敗しました。",e,true,3);}).withSuccessHandler(function(r){showComplete(r||{});}).sbmRunDailyFinalizeStageFromDialog();}function showComplete(r){if(terminal)return;terminal=true;var updated=Math.max(0,Number(r.updated||0)),added=Math.max(0,Number(r.added||0)),total=Math.max(0,Number(r.total||0)),outside=Math.max(0,total-updated-added);el("spinner").style.display="none";el("message").className="box done";el("message").innerHTML="✓ 日次処理が完了しました。<div class=result><div class=group><div class=groupTitle>Search Console</div><div class=resultGrid><span>取得行</span><b>"+Number(r.rawRows||0).toLocaleString()+"件</b><span>有効な記事URL</span><b>"+Number(r.validRows||0).toLocaleString()+"件</b></div></div><div class=group><div class=groupTitle>記事DB</div><div class=resultGrid><span>更新記事</span><b>"+updated.toLocaleString()+"件</b><span>更新対象外</span><b>"+outside.toLocaleString()+"件</b><span>新規記事</span><b>"+added.toLocaleString()+"件</b><span>総記事数</span><b>"+total.toLocaleString()+"件</b></div><div class=groupNote>※更新対象外：今回のSearch Consoleデータ取得で対象とならなかった記事です。</div></div><div class=group><div class=groupTitle>改善効果</div><div class=resultGrid><span>モニタ中</span><b>"+Number(r.monitoringCount||0).toLocaleString()+"件</b></div></div><div class=group><div class=groupTitle>処理時間</div><div class=resultGrid><span>Search Console取得</span><b>"+formatTime(r.fetchElapsedSeconds)+"</b><span>分析・処理</span><b>"+formatTime(r.analysisElapsedSeconds)+"</b><span>全体所要時間</span><b>"+formatTime(r.totalElapsedSeconds)+"</b></div></div></div>";var miss=Number(r.articleInfoMissing||0);if(miss>0){el("note").textContent="記事情報が不足している記事が "+miss.toLocaleString()+"件あります。必要に応じて記事管理データベースの更新してください。";el("articleInfoBtn").style.display="inline-block";}else{el("note").textContent="記事情報の不足はありません。結果を確認して「閉じる」を押してください。";el("articleInfoBtn").style.display="none";}el("cancelBtn").textContent="閉じる";el("cancelBtn").classList.add("primaryClose");el("cancelBtn").style.display="inline-block";el("todayBtn").style.display="inline-block";google.script.run.withSuccessHandler(function(g){if(g&&g.status==="SAVED")el("note").textContent+=" 成長ナビ用データを保存しました。";}).withFailureHandler(function(){ }).sbmGrowthAfterDaily();}'
     + '</script></body></html>';
   sbmShowThemedModalDialog_(HtmlService.createHtmlOutput(html).setWidth(620).setHeight(790), '日次処理');
 }
@@ -21861,15 +21861,6 @@ function sbmDoctorReferralDetails_(doctor,n,evidence){
   // and must not be dropped when no legacy actions_permitted array exists.
   allowed=allowed.concat(Array.isArray(tp.allowed_scope)?tp.allowed_scope:[]);
   blocked=blocked.concat(Array.isArray(tp.blocked_scope)?tp.blocked_scope:[]);
-  if(Array.isArray(tp.actions)){
-    tp.actions.forEach(function(a){
-      var text=String(a||'').trim();
-      if(text){
-        instructions.push(text);
-        tasks.push({type:'DOCTOR_ACTION',location:'',target_urls:[],instruction:text,reason:tp.rationale||'',expected_effect:''});
-      }
-    });
-  }
   if(tp.instructions)instructions=instructions.concat(Array.isArray(tp.instructions)?tp.instructions:[tp.instructions]);
   if(tp.candidate_urls)candidates=candidates.concat(Array.isArray(tp.candidate_urls)?tp.candidate_urls:[tp.candidate_urls]);
   permitted.forEach(function(a){
@@ -21889,10 +21880,20 @@ function sbmDoctorReferralDetails_(doctor,n,evidence){
   var planned=Array.isArray(tp.actions)?tp.actions:[];
   planned.forEach(function(a){
     if(!a)return;
-    var type=String(a.action_type||a.type||a.action||'').trim(),note=String(a.description||a.instruction||a.reason||'').trim();
+    if(typeof a==='string'){
+      var text=a.trim();
+      if(text){instructions.push(text);tasks.push({type:'DOCTOR_ACTION',location:'',target_urls:[],instruction:text,reason:tp.rationale||'',expected_effect:''});}
+      return;
+    }
+    if(typeof a!=='object')return;
+    var owner=String(a.owner||'').trim().toUpperCase();
+    if(owner&&owner!=='WRITER'&&owner!=='AWRITER'&&owner!=='SIMS_WRITER')return;
+    var type=String(a.action_type||a.type||'').trim();
+    var note=[a.description,a.instruction,a.action,a.reason].filter(function(v){return typeof v==='string'&&v.trim();})[0]||'';
+    note=note.trim();
     if(type)allowed.push(type);
     if(note)instructions.push(note);
-    tasks.push({type:type||'TREATMENT',instruction:note,risk:a.risk||'',reason:a.reason||'',expected_effect:a.expected_effect||''});
+    if(type||note)tasks.push({type:type||'TREATMENT',instruction:note,risk:a.risk||'',reason:a.reason||'',expected_effect:a.expected_effect||''});
   });
 
   var immediate=tp.immediate_action_scope||{};
@@ -23439,7 +23440,7 @@ function sbmDoctorShowSingleCaseResumeDialog_(info){
     '<div id="closeCard" class="card hidden"><b>③ 診断結果：経過観察を終了します</b><div id="closeMessage" class="note" style="white-space:pre-wrap;margin-top:8px"></div><div id="closeStatus" class="status"></div><div class="actions"><button id="closeMonitoringBtn" class="primary" onclick="completeCloseMonitoringResume()">モニターを終了して完了登録</button></div></div>'+
     '<div id="nextCard" class="card hidden"><b id="nextTitle">次の処置</b><div id="nextMsg" class="note"></div><textarea id="nextReq" readonly></textarea><div id="nextCopyStatus" class="status"></div><div class="actions"><button id="copyNextBtn" class="primary" onclick="copyNext()">紹介状をコピー</button></div></div>'+
     '<div id="articleCard" class="card hidden"><b>対象記事</b><div class="note">紹介状を確認・コピーした後、実際の記事を開いて処置内容を確認できます。</div><div class="actions" style="justify-content:flex-start"><a id="articleOpen" class="link-button" target="_blank" rel="noopener noreferrer">この記事を開く</a></div></div>'+
-    '<div id="writerCard" class="card hidden"><b>aWriterの改善結果をSIMSへ返す</b><div class="note">aWriterで修正が完了したら、aWriterの回答を最初から最後までそのまま貼り付けてください。</div><textarea id="writerResult" placeholder="ここへaWriterの回答全文をそのまま貼り付けます"></textarea><div id="writerStatus" class="status"></div><div class="actions"><button id="writerBtn" class="primary" onclick="submitWriter()">aWriterの改善結果を登録</button></div></div>'+
+    '<div id="writerCard" class="card hidden"><b>aWriterの改善結果をSIMSへ返す</b><div class="note">aWriterで修正が完了したら、aWriterの回答を最初から最後までそのまま貼り付けてください。</div><textarea id="writerResult" placeholder="ここへaWriterの回答全文をそのまま貼り付けます"></textarea><label class="note" style="display:block;margin:10px 0"><input type="checkbox" id="writerPublished"> 修正内容を記事に反映し、公開済みです（変更不要の場合はチェック不要）</label><div id="writerStatus" class="status"></div><div class="actions"><button id="writerBtn" class="primary" onclick="submitWriter()">aWriterの改善結果を登録</button></div></div>'+
     '<div id="writerDecisionCard" class="card hidden"><b>aWriterからの確認事項</b><div class="note">下記を確認し、aWriterに戻って回答してください。回答後、aWriterの最終結果を再度貼り付けてください。</div><ol id="writerDecisionList"></ol><div class="note">すでに公開している記事は、必要に応じて修正・再公開してください。公開状況はSBMでは検証しません。</div></div>'+
     '<div id="mergeCard" class="card hidden"><b>aMergeの統合結果をSIMSへ返す</b><div class="note">aMergeで記事統合の設計が完了したら、aMergeの回答全文を貼り付けてください。</div><textarea id="mergeResult" placeholder="ここへaMergeの回答全文をそのまま貼り付けます"></textarea><div id="mergeStatus" class="status"></div><div class="actions"><button id="mergeBtn" class="primary" onclick="submitMerge()">aMergeの統合結果を登録</button></div></div>'+
     '<div class="actions"><button onclick="google.script.host.close()">閉じる</button></div>'+
@@ -23455,7 +23456,7 @@ function sbmDoctorShowSingleCaseResumeDialog_(info){
     'function showWriterDecisions(r){const card=document.getElementById("writerDecisionCard"),list=document.getElementById("writerDecisionList");list.textContent="";const questions=Array.isArray(r.questions)?r.questions:[];if(!questions.length){const li=document.createElement("li");li.textContent="確認事項の詳細はaWriterの回答全文をご確認ください。";list.appendChild(li)}else questions.forEach(function(q){const li=document.createElement("li");li.textContent=String(q);list.appendChild(li)});show("writerDecisionCard")}'+
     'function confirmPublishedPartial(){const chk=document.getElementById("confirmPublishedPartial"),b=document.getElementById("confirmPublishedPartialBtn"),p=document.getElementById("partialRecoveryProgress"),sp=document.getElementById("partialRecoverySpinner"),title=document.getElementById("partialRecoveryProgressTitle"),detail=document.getElementById("partialRecoveryProgressDetail");if(b.disabled||!chk.checked){if(!chk.checked)status("confirmStatus","実際に公開更新した場合だけチェックしてください。","err");return}b.disabled=true;chk.disabled=true;b.textContent="登録処理中…";p.classList.remove("hidden");sp.style.display="inline-block";title.textContent="登録処理中です…";detail.textContent="保存済みの改善結果を確認し、記事管理・改善の推移・改善履歴を更新しています。完了メッセージが出るまでお待ちください。再度ボタンを押す必要はありません。";status("confirmStatus","登録を受け付けました。処理を続けています…","");google.script.run.withSuccessHandler(function(r){if(r&&r.ok){sp.style.display="none";title.textContent="登録が完了しました";detail.textContent=r.message||"改善結果を登録しました。記事管理・改善の推移・改善履歴をご確認ください。";status("confirmStatus","登録完了","ok");b.textContent="登録済み";b.disabled=true;chk.disabled=true}else{sp.style.display="none";title.textContent="登録できませんでした";detail.textContent=r&&r.message||"処理結果を確認できませんでした。";status("confirmStatus",detail.textContent,"err");b.textContent="公開済みの改善結果を登録";b.disabled=false;chk.disabled=false}}).withFailureHandler(function(e){sp.style.display="none";title.textContent="登録処理でエラーが発生しました";detail.textContent=e&&e.message||String(e);status("confirmStatus",detail.textContent,"err");b.textContent="公開済みの改善結果を登録";b.disabled=false;chk.disabled=false}).sbmDoctorConfirmPublishedPartialResult(info.caseId||"",info.articleId||"")}'+
 
-    'function submitWriter(){const raw=document.getElementById("writerResult").value.trim(),b=document.getElementById("writerBtn");if(!raw){status("writerStatus","aWriterの回答全文を貼り付けてください。","err");return}b.disabled=true;b.textContent="処理中…";status("writerStatus","aWriterの改善結果を登録しています…","");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="aWriterの改善結果を登録";if(r&&r.pendingDecision){showWriterDecisions(r);status("writerStatus","確認事項があります。aWriterへ回答し、最終回答を再登録してください。","err")}else{hide("writerDecisionCard");status("writerStatus",r&&r.message?r.message:"登録できませんでした。","err")}return}b.style.display="none";status("writerStatus",r.message||"aWriterの改善結果を登録しました。","ok");showArticle()}).withFailureHandler(function(e){b.disabled=false;b.textContent="aWriterの改善結果を登録";status("writerStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterWriterTreatmentResultFromDialog(raw,info.caseId||"",info.articleId||"",info.articleUrl||"",document.getElementById("writerPublished").checked)}'+
+    'function submitWriter(){const raw=document.getElementById("writerResult").value.trim(),b=document.getElementById("writerBtn");if(b.disabled)return;if(!raw){status("writerStatus","aWriterの回答全文を貼り付けてください。","err");return}b.disabled=true;b.textContent="処理中…";status("writerStatus","aWriterの改善結果を登録しています…","");try{google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="aWriterの改善結果を登録";if(r&&r.pendingDecision){showWriterDecisions(r);status("writerStatus","確認事項があります。aWriterへ回答し、最終回答を再登録してください。","err")}else{hide("writerDecisionCard");status("writerStatus",r&&r.message?r.message:"登録できませんでした。","err")}return}b.style.display="none";status("writerStatus",r.message||"aWriterの改善結果を登録しました。","ok");showArticle()}).withFailureHandler(function(e){b.disabled=false;b.textContent="aWriterの改善結果を登録";status("writerStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterWriterTreatmentResultFromDialog(raw,info.caseId||"",info.articleId||"",info.articleUrl||"",!!(document.getElementById("writerPublished")&&document.getElementById("writerPublished").checked))}catch(e){b.disabled=false;b.textContent="aWriterの改善結果を登録";status("writerStatus",e&&e.message?e.message:String(e),"err")}}'+
     'function submitMerge(){const raw=document.getElementById("mergeResult").value.trim(),b=document.getElementById("mergeBtn");if(!raw){status("mergeStatus","aMergeの回答全文を貼り付けてください。","err");return}b.disabled=true;b.textContent="処理中…";status("mergeStatus","aMergeの統合結果を登録しています…","");google.script.run.withSuccessHandler(function(r){if(!r||!r.ok){b.disabled=false;b.textContent="aMergeの統合結果を登録";status("mergeStatus",r&&r.message?r.message:"登録できませんでした。","err");return}b.style.display="none";status("mergeStatus",r.message||"aMergeの統合結果を登録しました。","ok");showArticle()}).withFailureHandler(function(e){b.disabled=false;b.textContent="aMergeの統合結果を登録";status("mergeStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterMergeTreatmentResultFromDialog(raw)}'+
     'function submitConfirm(){const p=document.querySelector("input[name=c]:checked"),raw=document.getElementById("confirmRaw").value.trim(),b=document.getElementById("confirmBtn");if(!p){status("confirmStatus","確認結果を選択してください。","err");return}if(p.value==="OTHER_OR_UNCLEAR"){status("confirmStatus","検査できなかった場合は確認待ちのまま閉じてください。","err");return}b.disabled=true;b.textContent="登録中…";google.script.run.withSuccessHandler(function(r){b.disabled=false;updateConfirmButton();if(!r||!r.ok){status("confirmStatus",r&&r.message?r.message:"登録できませんでした。","err");return}status("confirmStatus",r.message||"登録しました。","ok");hide("confirmCard");show("nextCard");if(r.route==="MONITOR"){document.getElementById("nextTitle").textContent="経過観察を継続します";document.getElementById("nextMsg").textContent=(r.message||"")+(r.reviewDate?" 次回再診予定："+r.reviewDate:"");document.getElementById("nextReq").style.display="none";document.getElementById("copyNextBtn").style.display="none";return}document.getElementById("nextTitle").textContent="aDoctorへ再診";document.getElementById("nextMsg").textContent="URL検査で問題が確認されたため、再診を依頼してください。";document.getElementById("nextReq").value=r.followUpRequest||"";activeDoctorRequest=r.followUpRequest||"";document.getElementById("resultTitle").textContent="aDoctorの再診結果をSIMSへ返す";document.getElementById("resultNote").textContent="aDoctorの回答全文を貼り付けてください。";document.getElementById("result").value="";show("resultCard");document.getElementById("nextCard").after(document.getElementById("resultCard"))}).withFailureHandler(function(e){b.disabled=false;updateConfirmButton();status("confirmStatus",e&&e.message?e.message:String(e),"err")}).sbmDoctorRegisterUserConfirmationAndBuildFollowUp(activeConfirmationCaseId,p.value,raw)}function updateConfirmButton(){const p=document.querySelector("input[name=c]:checked"),b=document.getElementById("confirmBtn");if(!b)return;const v=p&&p.value;b.disabled=!v||v==="OTHER_OR_UNCLEAR";b.textContent=(v==="INDEX_AND_CANONICAL_OK"||v==="CONFIRMATION_ALL_OK")?"確認・処置結果を登録":v==="INDEXING_ISSUE"?"確認結果を登録して再診へ":"確認・処置結果を登録"}document.addEventListener("change",function(e){if(e.target&&e.target.name==="c")updateConfirmButton()});'+
     '</script></body></html>';
@@ -32737,4 +32738,86 @@ function sbmV972FinalizeDoctorComparison_(payload){
   var instruction='正式な改善効果は未確定です。旧参考値と現在値を比較して効果や原状復帰を判定しないでください。日別データによる暫定比較は同じ日数とし、基準日を除外し、基準日が未確認ならその旨を明記してください。現在の検索状況・記事品質からKEEP・IMPROVE・RESTOREを判断し、根拠不足ならKEEPまたは経過観察を選択してください。旧方式の4回目測定を前提とせず、経過観察の場合は再診予定日を指定してください。';
   if(i.restoration_safety)i.restoration_safety.instruction=instruction;
   if(payload.return_contract&&payload.return_contract.post_improvement_decision)payload.return_contract.post_improvement_decision.instruction=instruction;
+}
+
+// Growth snapshot candidate: independent, read-only article/GSC collection.
+function sbmGrowthDay_(day,offset){return new Date(Date.parse(day+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);}
+function sbmGrowthDue_(last,today){return !last || Date.parse(today+'T00:00:00Z')-Date.parse(last+'T00:00:00Z')>=7*86400000;}
+function sbmGrowthSnapshotCandidate_(started,epoch){
+  if(sbmEffectiveEdition_()!=='FULL')return {status:'SKIP_EDITION'};
+  if(Date.now()-started>180000)return {status:'DEFER_TIME'};
+  var p=PropertiesService.getDocumentProperties(), day=Utilities.formatDate(new Date(),'Asia/Tokyo','yyyy-MM-dd'), ident=sbmPersonalKnowledgeIdentityHint_({});
+  if(!ident.blog_url)return {status:'NO_SITE'};
+  var key='SBM_GROWTH_LAST_'+sbmSiteIdFromUrl_(ident.blog_url);
+  if(!sbmGrowthDue_(p.getProperty(key),day))return {status:'NOT_DUE'};
+  var dest=sbmGrowthExistingSite_(p,ident);
+  if(!dest)return {status:'DEFER_KNOWLEDGE'};
+  var sid=dest.sid, site=dest.folder;
+  var name='Growth_'+day+'.json';
+  var folder=sbmPersonalKnowledgeFindChildFolder_(site,'Growth');
+  if(folder&&folder.getFilesByName(name).hasNext()){p.setProperty(key,day);return {status:'EXISTS'};}
+  var rows=sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB).filter(function(r){return String(r['記事URL']||'').trim();}), work={};
+  rows.forEach(function(r){var k=sbmNormalizeWorkState_(r['作業状態']);work[k]=(work[k]||0)+1;});
+  var property=String(sbmGetSetting_('SearchConsoleProperty','')||ident.blog_url), periods={};
+  var cutoff=Date.now()-started>180000?{ok:false,reason:'DEFER_TIME'}:sbmV972FinalCutoff_(property,Utilities.formatDate(new Date(),'America/Los_Angeles','yyyy-MM-dd'));
+  var end=cutoff.ok?cutoff.cutoff:null;
+  [['recent7',-6,0],['previous7',-13,-7],['recent28',-27,0],['previous28',-55,-28]].forEach(function(w){
+    var a=end?sbmGrowthDay_(end,w[1]):null,b=end?sbmGrowthDay_(end,w[2]):null,o={start:a,end:b,status:'unavailable',metrics:null};periods[w[0]]=o;
+    if(!cutoff.ok){o.status='freshness_unverified';return;}
+    if(Date.now()-started>210000){o.status='deferred_time';return;}
+    try{var res=sbmSearchConsoleApiRequest_(property,{startDate:a,endDate:b,type:'web',dataState:'final',aggregationType:'byProperty',rowLimit:1});var r=res.rows&&res.rows[0];if(res.responseAggregationType!=='byProperty')return;if(!r){o.status='no_rows';return;}if(!Number.isFinite(r.clicks)||!Number.isFinite(r.impressions))return;o.metrics={clicks:r.clicks,impressions:r.impressions,ctr:r.ctr,position:r.position};o.status='ok';}catch(e){o.status='error';}
+  });
+  var improvements=sbmGrowthImprovementSummary_(day,started);
+  var out={format:'SIMS_GROWTH_SNAPSHOT_V1',snapshot_id:sid+'_'+day,site_id:sid,site_name:ident.blog_name,site_url:ident.blog_url,observed_date:day,created_at:new Date().toISOString(),sbm_version:SBM_VERSION,articles:{total:rows.length,ranks:sbmRankCountsFromRows_(rows),work:work,acute_drop:work['🚨 急落']||0},gsc:periods,improvements:improvements};
+  if(Date.now()-started>240000)return {status:'DEFER_TIME'};
+  var lock=LockService.getDocumentLock();
+  if(!lock.tryLock(100))return {status:'DEFER_LOCK'};
+  try{
+    if(String(sbmGetSetting_('DailyUpdateRunning','NO'))==='YES'||!sbmDailyUpdateStatus_().completedToday)return {status:'DEFER_DAILY'};
+    if(String(sbmGetSetting_('LastSuccessfulDailyUpdateEpoch',''))!==epoch)return {status:'DEFER_CHANGED'};
+    if(!sbmGrowthDue_(p.getProperty(key),day))return {status:'NOT_DUE'};
+    folder=sbmPersonalKnowledgeEnsureChildFolder_(site,'Growth');
+    if(!folder.getFilesByName(name).hasNext())folder.createFile(name,JSON.stringify(out,null,2),MimeType.PLAIN_TEXT);
+    p.setProperty(key,day);return {status:'SAVED'};
+  }finally{lock.releaseLock();}
+}
+
+function sbmGrowthImprovementSummary_(day,started){
+  if(Date.now()-started>210000)return {status:'deferred_time'};
+  try {
+    var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY);
+    if(!sh)return {status:'unavailable'};
+    var rows=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY), start=sbmGrowthDay_(day,-27), count=0, measured=0, legacy=0, outcomes={};
+    rows.forEach(function(r){
+      var d=sbmParseDate_(r['改善日']);
+      if(d){var ds=sbmDateText_(d);if(ds>=start&&ds<=day)count++;}
+      var m=sbmParseDate_(r['4回目測定日時']), k=String(r['最終判定']||'').trim();
+      if(m&&k){var ms=sbmDateText_(m);if(ms>=start&&ms<=day){var check=sbmV972DoctorWindow_({improvement_history_id:r['改善履歴ID']},[r]);if(check.comparison_period_valid&&check.comparison_window_complete){measured++;outcomes[k]=(outcomes[k]||0)+1;}else{legacy++;}}}
+    });
+    return {status:'ok',start:start,end:day,improvement_records:count,measured_records:measured,unverified_records:legacy,outcomes:outcomes};
+  }catch(e){return {status:'error'};}
+}
+
+// Separate Apps Script execution: never consume STEP3 execution budget.
+function sbmGrowthExistingSite_(p,ident){
+  var rid=p.getProperty(SBM_PERSONAL_KNOWLEDGE_DOC_PROP_ROOT), sid=p.getProperty(SBM_PERSONAL_KNOWLEDGE_DOC_PROP_SITE);
+  if(!rid||!sid)return null;
+  var root=DriveApp.getFolderById(rid);
+  if(!sbmPersonalKnowledgeIsRoot_(root))return null;
+  var sites=sbmPersonalKnowledgeFindChildFolder_(root,'sites');
+  var folder=sites&&sbmPersonalKnowledgeSiteFolder_(sites,sid);
+  if(!folder)return null;
+  var profile=sbmPersonalKnowledgeJsonFile_(folder,'SITE_PROFILE.json',{});
+  if(sbmPersonalKnowledgeCanonicalUrl_(profile.canonical_url||profile.blog_url)!==sbmPersonalKnowledgeCanonicalUrl_(ident.blog_url))return null;
+  return {sid:sid,folder:folder};
+}
+function sbmGrowthAfterDaily(){
+  if(sbmEffectiveEdition_()!=='FULL')return {status:'SKIP_EDITION'};
+  try{
+    if(String(sbmGetSetting_('DailyUpdateRunning','NO'))==='YES')return {status:'DEFER_RUNNING'};
+    if(!sbmDailyUpdateStatus_().completedToday)return {status:'DEFER_DAILY'};
+    var epoch=String(sbmGetSetting_('LastSuccessfulDailyUpdateEpoch',''));
+    if(!epoch)return {status:'DEFER_DAILY'};
+    return sbmGrowthSnapshotCandidate_(Date.now(),epoch);
+  }catch(e){return {status:'ERROR'};}
 }

@@ -1,10 +1,18 @@
+# SIMS Manager v9.8.0 — 安定版候補（配布未承認）
+
+基準 v9.7.6。収益アップナビとWriter修正を維持。正式配布版は承認まで v9.7.2。以下は履歴。
+
+# SIMS Manager v9.7.3 — UAT candidate / 配布未承認
+
+正式版は v9.7.2。以下は旧版の履歴。
+
 # SIMS Manager
 
-> **Current product:** SIMS Manager v9.7.2
+> **Previous product:** SIMS Manager v9.7.2
 > **Version policy:** `vX.Y.Z` (major.minor.patch)  
 > **Shared Editorial Knowledge:** v3.5.0
 
-## Current release
+## Previous release
 
 - Product Version: `9.7.2`
 - Shared Version: `3.5.0`

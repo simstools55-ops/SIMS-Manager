@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.7.2",
-  "release_status": "RELEASE",
-  "notes": "UAT6 unchanged; master audit confirmed by operator; new-user setup test waived; live weekly measurement pending. Publication requires operator approval.",
-  "version": "9.7.2",
+  "current_version": "9.8.0",
+  "release_status": "UAT_CANDIDATE",
+  "notes": "Stability candidate; distribution pending live verification and operator approval.",
+  "version": "9.8.0",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.7.2",
-  "development_baseline": "9.7.1"
+  "starter_display_version": "9.8.0",
+  "development_baseline": "9.7.6"
 }
