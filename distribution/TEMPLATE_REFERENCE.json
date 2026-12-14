@@ -4,9 +4,9 @@
   "template": {
     "name": "SIMS Manager（SBM）配布用マスター",
     "verified_display_version": "9.7.2",
-    "status": "UAT_NOT_APPROVED",
+    "status": "RELEASE_MASTER_SYNC_PENDING",
     "distribution_allowed": false,
-    "reference_note": "運営者確認による表示・初期設定・コピー許可監査済み。実際の配布リンクは会員サイトで運営者が確認・掲載する。クラウド上のコードのハッシュ照合と新規コピー実機試験は未実施。"
+    "reference_note": "v9.8.0の配布用マスターへの同期・表示確認・コピー設定確認は未実施。同期後に運営者が配布可否を確定する。"
   },
   "distribution_sources": [
     "apps-script/Code.gs",

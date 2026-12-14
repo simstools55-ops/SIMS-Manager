@@ -9,7 +9,7 @@
   },
   {
     "path": "APPLY-INSTRUCTIONS.md",
-    "sha256": "74c5f191e02d43b31fd30077c9cf9eede0df2dc916de9ccc4daae69d34b71c63"
+    "sha256": "2012f8df0fe10a6d9775f91ce24188c6af4b1b3085fb87c11cba52d81db1c19d"
   },
   {
     "path": "APPLY-v5.14.10.md",
@@ -57,7 +57,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "c2f11da7a0d730289b7c343291ebee1e3986dfa071847de5db37d7b363d5bb2f"
+    "sha256": "b9c0f8fbdbe0ea3e0f99640a7430fec9cb7c750fdf65e460cbe3a7877c6f2a68"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -117,7 +117,7 @@
   },
   {
     "path": "GITHUB-COMMIT-v9.8.0.txt",
-    "sha256": "c2f11da7a0d730289b7c343291ebee1e3986dfa071847de5db37d7b363d5bb2f"
+    "sha256": "b9c0f8fbdbe0ea3e0f99640a7430fec9cb7c750fdf65e460cbe3a7877c6f2a68"
   },
   {
     "path": "GITHUB-RELEASE-NOTES-v6.1.42.md",
@@ -1705,7 +1705,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "29b640c51f5cf72d981a2ed4aac581cf99255b527d5deba4959c9a34602b42a0"
+    "sha256": "802cfbc2a1ed8d3cf0bea0a75c52597d4f5541e5cfd461e227addca4c37c24a8"
   },
   {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
@@ -2033,7 +2033,7 @@
   },
   {
     "path": "README.md",
-    "sha256": "8d4b41cf7ce443a213a180fcac36739f56f29330ee3de417c4d7f48359f58bb5"
+    "sha256": "d999b5d8597f4b183b5b32658fd4a6d0a4dcc2a96e80526f4c2a238fd955cde7"
   },
   {
     "path": "README.txt",
@@ -5725,7 +5725,7 @@
   },
   {
     "path": "RELEASE_NOTES_v9.8.0.md",
-    "sha256": "0bb1db97bfb650ee2e6cfc5fbd44ad1692d481de57bcc50bf487331427969ee2"
+    "sha256": "322e8e1d316265b9d5163d50a2364decdeac3342cb08097eb19c8ff8a617c6df"
   },
   {
     "path": "RELEASE_STATUS_v9.6.3.md",
@@ -5786,10 +5786,6 @@
   {
     "path": "SHA256SUMS-v6.1.26.txt",
     "sha256": "927e7d75dba2202dc294f86b3b80cbb3db48d6123731aacc42627953371b2c29"
-  },
-  {
-    "path": "SHA256SUMS.txt",
-    "sha256": "16e3a793db3a9d8f2411b70ce0d05033c1f94648d8ffb0f037b2fc5d89972cae"
   },
   {
     "path": "SHARED_VERSION",
@@ -6661,15 +6657,15 @@
   },
   {
     "path": "distribution/DISTRIBUTION_POLICY.md",
-    "sha256": "5c9876abbbc03e49a6353149957f56fae1a67cd235e289459a7f5194e6ea9308"
+    "sha256": "0afdf29cfee3398ed4aafe04fbd352e024afeed3720eaf1ad1721289b86041f7"
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "5efa5f52e21c183dd98bb5edff02a8da395160e447a550c5808b4f4bc8e8d857"
+    "sha256": "d1649439667146cb8812c50ff21a4d66b4e3287c0e72de9f5b07b85b2e10841a"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
-    "sha256": "f1d9d30261cd3696a8374890567c7debf0da5342cc1700181d9e8a52fe645117"
+    "sha256": "0d566fa0613eb6179011130bc6ca2f4c5d91c5b8b335d2ec7bfefcc016d28a14"
   },
   {
     "path": "distribution/appsscript.json",
