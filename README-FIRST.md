@@ -1,3 +1,27 @@
+# SIMS Manager v9.9.0-RC47 — 統合依頼時の参照専用記事の状態保護（UAT候補）
+
+aDoctor V2の構造化された統合元・統合先を厳密に採用し、参照専用記事の作業状態・測定を保護します。RC46以前の改修は維持。詳細は RC47-MERGE-REFERENCE-PROTECTION.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC46 — 旧Doctor案件の列ずれ互換（UAT候補）
+
+特別診断で完了済みの旧Doctor_Cases記録（改善履歴ID・作成日時・更新日時が2列左に保存）の照合を読み取り専用で補完。RC45の予約保護、RC44の取りやめ復元を維持。詳細は RC46-LEGACY-CASE-LAYOUT.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC45 — 完了済み通常測定の特別診断予約判定修正（UAT候補）
+
+処置・効果測定が完了済みで旧通常測定日が残る場合の特別診断誤拒否を修正。実際の独立再診予約、作業競合、管理者認可、RC44の取りやめ復元を維持。詳細は RC45-COMPLETED-RESERVATION.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC44 — 通常改善取りやめ時の状態復元 UAT候補
+
+改善ナビの誤起動による「改善中」の残存を安全に復元し、特別診断の拒否理由と対処手順を表示する。RC43の管理者特別診断・効果測定切替を維持する。詳細は RC44-NORMAL-CANCEL-RESTORE.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC43 — モニター中特別診断 UAT候補
+
+管理者が測定切替の注意事項を確認して特別診断を依頼可能。修正公開・改善結果登録後に新しい7・14・21・28日測定へ切り替える。RC41の日次Growthと既存機能を維持。詳細は RC43-SPECIAL-MONITOR.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC42 — 管理者特別診断 UAT候補
+
+RC41の日次Growth出力を維持。管理者環境でのみ特別診断を有効化する。正式配布前。詳細は RC42-SPECIAL-DIAGNOSIS.md を参照。以下は過去の履歴。
+
 # SIMS Manager v9.7.2 正式版リポジトリ
 
 開発管理用。新規利用者は会員サイトの配布用マスターをコピー。既存利用者はUPDATE_GUIDE.md参照。

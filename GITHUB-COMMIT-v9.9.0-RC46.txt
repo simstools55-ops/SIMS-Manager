@@ -1,0 +1,1 @@
+fix(sbm): recognize legacy shifted Doctor history linkage in special diagnosis guard (v9.9.0-RC46)

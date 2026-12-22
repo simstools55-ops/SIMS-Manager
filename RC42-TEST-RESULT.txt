@@ -1,0 +1,42 @@
+PASS: Code.gs syntax
+PASS 1 デフォルト無効・通常HTMLに特別診断なし
+PASS 2 登録済み管理者のみ表示・大文字小文字正規化
+PASS 3 非管理者は画面も直接呼出も拒否
+PASS 4 メール不明・Session例外は拒否
+PASS 5 Starterと無効ライセンスは拒否
+PASS 6 空欄・長さ超過・非文字拒否
+PASS 7 日次中・排他不可・記事照合失敗
+PASS 8 管理対象外・モニター中・未完了通常改善拒否
+PASS 9 履歴不整合・再診予約・追加診断・既存Case拒否
+PASS 10 正しい管理者依頼は標準ルートへ・再クリック拒否
+PASS 11 意見を既存chief_complaintに記載し仮説と区別
+11 focused mock tests passed
+SBM_DOCTOR_REQUEST_SAVE_TIMING build_payload stage_ms=1 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING validate_payload stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING serialize_payload stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING remember_last_request stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING upsert_case stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING save_workflow stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING show_copy_dialog stage_ms=0 total_ms=1
+PASS 12 実依頼生成・V2検証・保存経路（外部I/O模擬）
+RC41 daily Growth interval preserved
+=== tests/rc40_batch_test.js
+RC40 batch parser/evaluator: PASS (partial success, duplicate, preview error, envelope errors)
+=== tests/revenue_rc29.js
+RC29: 10 assertions passed (mock integration)
+=== tests/revenue_rc30.js
+RC32 policy / RC30: 7 assertions passed
+=== tests/revenue_rc32.js
+RC32: 8 assertions passed
+=== tests/revenue_rc33.js
+RC33: 7 assertions passed
+=== tests/revenue_rc34.js
+RC34: 7 assertions passed
+=== tests/revenue_rc36.js
+RC36: 8 assertions passed
+=== tests/measurement_doctor_export_v972.test.js
+doctor export tests passed
+=== tests/measurement_reservation_v972.test.js
+reservation tests passed
+PASS: Manager 9.9.0-RC42 / Shared 3.5.0
+release audit passed

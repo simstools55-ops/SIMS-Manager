@@ -1,1 +1,1 @@
-v9.8.0 正式安定版：収益アップ用データ収集とWriter連携修正を維持
+fix(sbm): protect reference-only articles in merge requests and preserve monitoring (v9.9.0-RC47)

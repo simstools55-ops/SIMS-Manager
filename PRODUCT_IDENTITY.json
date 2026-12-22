@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.8.0",
-  "release_status": "RELEASE",
-  "notes": "Operator-approved live workflow tests completed; distribution master synchronization pending.",
-  "version": "9.8.0",
+  "current_version": "9.9.0-RC47",
+  "release_status": "UAT",
+  "notes": "RC47 UAT: protect reference-only article work state by recognizing the explicit aDoctor merge_target pair and restricting legacy inferred targets. Live GAS UAT pending.",
+  "version": "9.9.0-RC47",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.8.0",
-  "development_baseline": "9.7.6"
+  "starter_display_version": "9.9.0-RC47",
+  "development_baseline": "9.9.0-RC46"
 }

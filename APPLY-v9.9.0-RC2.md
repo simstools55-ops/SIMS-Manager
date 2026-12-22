@@ -1,0 +1,2 @@
+# RC2 development candidate — do not deploy yet
+Adds isolated affiliate draft queue and conservative conflict checks. Test drafts rejected. No dispatch, approval transition, SEO history writes or publication. Existing S3 code retained. Node syntax and five pure-function assertions checked; Apps Script live registration and concurrency not tested. Queue intentionally separate to prevent SEO measurement contamination; backup integration pending. Existing RC1 preview remains conservative. 

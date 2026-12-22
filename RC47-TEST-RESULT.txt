@@ -1,0 +1,98 @@
+RC47: local regression (GAS I/O mocked). Live GAS UAT pending.
+=== tests/rc47_merge_reference_protection.js
+PASS 1 実例の匿名化再現：RC46は5件を誤って対象・改善中、RC47は2件だけ
+PASS 2 旧5件入りの保存依頼でも明示された実対象だけ状態を変更
+PASS 3 依頼に明示ペアがある場合も混入した参照記事の書込を防ぐ
+PASS 4 文章からだけ推測した旧形式は依頼を維持、症例記事以外を更新しない
+PASS 5 不完全なmerge_targetは明示ペアとして扱わない
+PASS 6 ID・URL不一致、自己統合、存在しない記事は依頼を拒否
+PASS 7 URLのみの明示ペアでも記事管理で解決される
+PASS 8 既存merge_planを優先、連続統合の現在Stepのみ更新
+PASS 9 利用者が選択した2記事のWriter統合引継ぎも維持
+PASS 10 モニター中特別診断の既存保護を維持
+PASS 11 旧依頼の再開表示は明示ペアを優先（通常保存・要約保存）
+PASS 12 長文依頼の要約保存・ケース進捗を維持し、参照状態保護
+PASS 13 正常なaMerge結果から復元する完了対象は統合先・吸収記事のみ
+PASS 14 Doctor結果が壊れた旧案件でも既存の保存済み役割表示を失わない
+14 RC47 focused tests passed (GAS I/O mocked)
+=== tests/rc46_legacy_case_layout.js
+PASS 1 実データの旧列配置を匿名化して再現：RC46で特別診断可能、RC45では拒否
+PASS 2 Apps Script getValuesのDate型でも通る
+PASS 3 表示日時文字列の旧配置でも通る
+PASS 4 旧データ・記事・履歴に一切書き込まない
+PASS 5 誤照合・不明な列ずれ・不適切な時系列は保護
+PASS 6 本当の予約再診・未完了案件は維持
+PASS 7 通常配置の完了済み履歴を引き続き許可
+PASS 8 特別診断の実入口から通常の依頼生成に到達し、重複受付を拒否
+8 RC46 focused tests passed (GAS I/O mocked)
+=== tests/rc45_completed_reservation.js
+PASS 1 実例相当：記事完了・処置完了・同一履歴COMPLETEDなら旧通常測定日をブロックに使わない
+PASS 2 診断予約を自動抹消しない：入力のケースと履歴は変更なし
+PASS 3 WAIT/MONITORの実予約・SPECIAL_MONITOR_KEEPは期限前後とも保護
+PASS 4 曖昧な予約意思・破損JSON・処置未完了は解除しない
+PASS 5 履歴なし・ID/URL不一致・重複・未完了・再診必要は保護
+PASS 6 新規診断・通常改善・緊急・モニターの既存ゲート維持
+PASS 7 予約エラーには日付と具体的な確認手順を含める
+PASS 8 特別診断入口から依頼生成へ進む：二重受付は拒否
+8 RC45 focused tests passed (GAS I/O mocked)
+=== tests/rc44_normal_cancel_restore.js
+PASS 1 実例相当：RC43で誤起動を取りやめた完了記事を完了へ復元
+PASS 2 期限経過なら未着手、開始前未着手なら過去の完了履歴があっても未着手
+PASS 3 改善履歴のない未着手記事の旧取りやめのみ復元
+PASS 4 未完了通常改善・活動中Doctor・再診・モニターを保護
+PASS 5 対象の誤照合・管理対象外・急落・理由違い・取消証跡なしは変更しない
+PASS 6 保存済み結果・高度な処置は禁止。Writer依頼済みでも未公開明示かつ記録なしなら復元
+PASS 7 特別診断の改善中エラーは現在状態、既存作業再開、取りやめ、再依頼を明記
+PASS 8 正常取消：実取消入口を通して完了復元・日付保持・二重取消耐性
+PASS 9 特別診断から旧取消状態を復元、正規の依頼へ進む（履歴は変更しない）
+PASS 10 日次整合で旧取りやめのみ復元、通常の履歴保護は維持
+PASS 11 競合ありの取消は履歴・記事状態に書き込まない
+PASS 12 改善ナビ初回に状態を保存、再開では上書きせず、取りやめUIの生成JS構文
+12 RC44 local mock tests passed
+=== tests/rc43_special_monitor.js
+PASS 1 確認は厳密なboolean、確認後のみ監視中に許可。旧履歴と予約は未変更
+PASS 2 再診・他処置・管理対象外・不整合の競合は引き続き拒否
+PASS 3 警告本文とチェックの表示、非モニターは隠す、JS構文
+PASS 4 実依頼契約：通常は測定ロック、特別診断は確認済みの場合だけ処置許可
+PASS 5 依頼の確定情報を保存し、未完了整理から保護
+PASS 6 Writer依頼を保存しても記事管理を改善中へ上書きしない
+PASS 7 未公開：COMPLETEDでも確認なしでは登録・測定切替しない
+PASS 8 公開確認済み：新履歴登録→推移確認→旧履歴終了、測定サイクルを変更
+PASS 9 修正不要：旧測定継続。再登録でも測定を作らない
+PASS 10 aDoctorのWAIT/KEEPは旧測定を終了・追加開始しない
+PASS 11 通常Writerの公開判定は変更しない
+PASS 12 WAITでaDoctorが明示した再診日は現行測定を変えず予約を保持
+PASS 13 日次未完了整理で特別診断と旧測定の明示予約だけを残す
+13 RC43 tests passed (GAS I/O mocked)
+=== tests/rc42_special_diagnosis.js
+PASS 1 デフォルト無効・通常HTMLに特別診断なし
+PASS 2 登録済み管理者のみ表示・大文字小文字正規化
+PASS 3 非管理者は画面も直接呼出も拒否
+PASS 4 メール不明・Session例外は拒否
+PASS 5 Starterと無効ライセンスは拒否
+PASS 6 空欄・長さ超過・非文字拒否
+PASS 7 日次中・排他不可・記事照合失敗
+PASS 8 管理対象外・モニター中・未完了通常改善拒否
+PASS 9 履歴不整合・再診予約・追加診断・既存Case拒否
+PASS 10 正しい管理者依頼は標準ルートへ・再クリック拒否
+PASS 11 意見を既存chief_complaintに記載し仮説と区別
+11 focused mock tests passed
+SBM_DOCTOR_REQUEST_SAVE_TIMING build_payload stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING validate_payload stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING serialize_payload stage_ms=1 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING remember_last_request stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING upsert_case stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING save_workflow stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING show_copy_dialog stage_ms=0 total_ms=1
+PASS 12 実依頼生成・V2検証・保存経路（外部I/O模擬）
+RC41 daily Growth interval preserved
+=== tests/measurement_reservation_v972.test.js
+reservation tests passed
+=== tests/measurement_anchor_v972.test.js
+anchor tests passed
+=== tests/measurement_commit_v972.test.js
+measurement commit interruption and stale retry mock passed
+=== tests/rc40_batch_test.js
+RC40 batch parser/evaluator: PASS (partial success, duplicate, preview error, envelope errors)
+PASS Code.gs syntax
+PASS: Manager 9.9.0-RC47 / Shared 3.5.0

@@ -1,0 +1,1 @@
+fix(sbm): allow confirmed special diagnosis during monitoring and restart measurement after published changes (v9.9.0-RC43)

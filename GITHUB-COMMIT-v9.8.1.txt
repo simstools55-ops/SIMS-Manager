@@ -1,0 +1,6 @@
+fix(sbm): suppress low-evidence doctor rechecks and triage recoverable traffic losses (v9.8.1)
+
+- require comparable effect windows and material absolute + relative losses
+- preserve explicit aDoctor reservations and in-progress actions
+- prevent legacy unverified monitoring from auto-scheduling rechecks
+- retain v9.8.0 growth exports, daily workflows, and integrations
