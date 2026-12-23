@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC48",
+  "current_version": "9.9.0-RC49",
   "release_status": "UAT",
-  "notes": "RC48 UAT: reconcile legacy review queue states while preserving explicit reservations and same-duration measurements. Live GAS UAT pending.",
-  "version": "9.9.0-RC48",
+  "notes": "RC49 UAT: verified legacy duplicate history reconciliation and explicit scheduled recheck compatibility. Live GAS UAT pending.",
+  "version": "9.9.0-RC49",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC48",
-  "development_baseline": "9.9.0-RC47"
+  "starter_display_version": "9.9.0-RC49",
+  "development_baseline": "9.9.0-RC48"
 }

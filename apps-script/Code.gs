@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC48
- * Release summary: RC48 reconciles legacy review queues and preserves explicit scheduled rechecks.
+ * Current version: 9.9.0-RC49
+ * Release summary: RC49 repairs provably duplicated legacy history links and preserves explicit scheduled rechecks.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC48';
+const SBM_VERSION = '9.9.0-RC49';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -718,6 +718,8 @@ function sbmRunDailyFinalizeStageFromDialog() {
     // STEP3では修復・再装飾・Home再集計を行わない高速経路を使う。
     try { sbmProcessLog_('日次処理 ステージ遷移','STEP3_EFFECT_BEGIN','','',sbmSecondsSince_(started),'改善の推移更新を開始',startedText,sbmNowText_()); sbmDailyProfileCheckpoint_('STEP3_EFFECT_BEGIN','','',sbmSecondsSince_(started),'改善の推移更新を開始',startedText,sbmNowText_()); } catch(ignoreStageAudit3EffectBegin) {}
     var tEffect3 = new Date();
+    // RC49: reconcile only provable legacy duplicate histories before RC48 queue evaluation.
+    try{sbmRc49RepairLegacyHistoryLinks_(new Date());}catch(eRc49){try{sbmLog_('RC49LegacyHistory','Warning',String(eRc49));}catch(ignoreRc49){}}
     // RC48: restore legacy queue states before effect display and Today's rebuild.
     var rc48ReviewRepair={changed:0};
     try{rc48ReviewRepair=sbmRc48ReconcileReviewQueues_(new Date());}catch(eRc48){try{sbmLog_('RC48ReviewQueue','Warning',String(eRc48));}catch(ignoreRc48){}}
@@ -32897,6 +32899,8 @@ function sbmV967ExplicitReviewDay_(doctor){
   if(!parsed||typeof parsed!=='object')return '';
   var code=String(doctor['状態コード']||'').toUpperCase();
   if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code)||/^(COMPLETED|NORMAL_CLOSE|CLOSED)$/.test(code))return '';
+  var explicitTreatment=sbmRc49ExplicitTreatmentReviewDay_(doctor,parsed);
+  if(explicitTreatment)return explicitTreatment;
   var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{},rs=parsed.review_schedule||{},fu=parsed.follow_up||{};
   var intent=[t.action,t.strategy,w.next_action,re.action].map(function(x){return String(x||'').trim().toUpperCase();});
   var legacyKeep=intent[1]==='WAIT'&&intent[2]==='KEEP'&&String(w.followup_mode||'').toUpperCase()==='MONITOR'&&String(w.handoff_mode||'').toUpperCase()==='RETURN_TO_SBM_FOR_MONITORING'&&/^(MONITORING|SPECIAL_MONITOR_KEEP)$/.test(code);
@@ -32942,6 +32946,144 @@ function sbmV966ActivateScheduledReviews_(snapshot,now){
     }
   });
   return count;
+}
+
+// RC49: recognize explicit older treatment reservations, never a sheet date alone.
+function sbmRc49ExplicitTreatmentReviewDay_(doctor,parsed){
+  var cid=String(doctor['CaseID']||'').trim(),aid=String(doctor['記事ID']||'').trim(),url=sbmNormalizeUrl_(doctor['記事URL']||'');
+  if(!cid||!aid||!url||String(doctor['状態コード']||'').trim()!=='MONITORING'||String(doctor['治療アクション']||'').trim()!=='TREATMENT_RECOMMENDED'||String(parsed.case_id||'')!==cid||String(parsed.article_id||'')!==aid||sbmNormalizeUrl_(parsed.article_url||'')!==url)return '';
+  var w=parsed.workflow_handoff||{},re=parsed.reexamination||{},nr=parsed.next_review||{},rs=parsed.review_schedule||{};
+  if(re.required===false||nr.required===false)return '';
+  var intent=String(w.next_action||'').toUpperCase(),stored=sbmV966ReviewDay_(doctor['再診予定日']);
+  var day=sbmV966ReviewDay_(re.review_date||re.scheduled_date||re.target_date||re.recommended_date||rs.next_review_target_date||nr.recommended_review_date||nr.recommended_date);
+  function explicitRelative(){
+    // Longer explicitly specified follow-up with a trigger, not a 28-day default Writer measurement.
+    var days=Number(nr.review_after_days||0);
+    return days>28&&days<=365&&!!String(nr.review_trigger||'').trim()&&stored;
+  }
+  if(intent==='WRITER'&&sbmRc48WriterCompleted_(doctor,parsed)){
+    if(day)return day;
+    return explicitRelative()||'';
+  }
+  if(intent==='MERGE'&&stored&&String(re.trigger||'').trim()&&Array.isArray(re.observe)&&re.observe.length&&Number(re.review_after_days)>0){
+    // MONITORING means SBM has already registered the treatment. The saved merge result must refer to this case.
+    var merge;try{merge=JSON.parse(String(doctor['Merge結果JSON']||''));}catch(e){return '';}
+    if(merge&&merge.payload&&String(merge.payload.case_id||'')===cid&&merge.envelope&&String(merge.envelope.correlation_id||'')===cid&&String(merge.envelope.contract_name||'')==='SIMS_MERGE_TREATMENT_RESULT_V1')return day||stored;
+  }
+  return '';
+}
+
+// A legacy draft is identifiable only by ALL payload fields and an adjacent later measured row.
+// No deduplication on title alone, no fabricated measurement, and no physical row deletion.
+var SBM_RC49_LEGACY_FIELDS_=['記事タイトル','ArticleID','改善概要','改善経路','使用AI','1回目測定日時','記事URL','変更箇所','変更後タイトル','変更後SEOタイトル','変更後メタディスクリプション','メインクエリ','改善規模','確信度','期待CTR効果','期待クリック効果','次のアクション','維持した項目','作業時間（分）','注意事項','改善前クリック','改善前表示回数','改善前CTR','改善前順位','AI改善結果JSON','改善計画JSON','公開OK変更JSON','利用者判断変更JSON','変更サマリーJSON','Feedback Format','Writer Version','観察予定回数','追加測定JSON'];
+function sbmRc49CellKey_(v){return Object.prototype.toString.call(v)==='[object Date]'?String(v.getTime()):String(v===null||v===undefined?'':v);}
+function sbmRc49Blank_(v){return sbmRc49CellKey_(v).trim()==='';}
+function sbmRc49LegacyPair_(draft,final,today){
+  if(!draft||!final||!sbmRc49Blank_(draft['改善履歴ID'])||
+    (!sbmRc49Blank_(final['改善履歴ID'])&&String(final['最終総括']||'').indexOf('【RC49旧履歴ID補完】')<0))return false;
+  if(draft['改善経路']!=='通常改善'||final['改善経路']!=='通常改善'||!String(draft['改善概要']||'').trim())return false;
+  if(!['モニター中','SUPERSEDED'].includes(String(draft['モニター状態']||''))||draft['状態']!=='経過観察中'||draft['最終判定']!=='測定待ち')return false;
+  if(draft['モニター状態']==='SUPERSEDED'&&String(draft['最終総括']||'').indexOf('【RC49旧履歴重複整理】')<0)return false;
+  if(!['REVIEW_REQUIRED','SUPERSEDED','COMPLETED'].includes(String(final['モニター状態']||''))||final['状態']!=='完了')return false;
+  if(!['AI改善結果JSON','改善計画JSON','追加測定JSON'].every(function(k){return sbmRc49Blank_(draft[k])&&sbmRc49Blank_(final[k]);}))return false;
+  if(![1,2,3,4].every(function(n){return draft[n+'週']==='測定待ち'&&sbmRc49Blank_(draft[n+'回目SIMS寸評'])&&(n===1||sbmRc49Blank_(draft[n+'回目測定日時']));}))return false;
+  if(![2,3,4].every(function(n){return !sbmRc49Blank_(final[n+'回目測定日時'])&&String(final[n+'週']||'')!=='測定待ち'&&String(final[n+'週']||'')!=='';}))return false;
+  var from=sbmV972IsoDay_(draft['改善日']),to=sbmV972IsoDay_(final['改善日']);
+  if(!from||!to||sbmV972ShiftDay_(from,1)!==to||sbmV972ShiftDay_(to,28).replace(/-/g,'')>today)return false;
+  return SBM_RC49_LEGACY_FIELDS_.every(function(k){return sbmRc49CellKey_(draft[k])===sbmRc49CellKey_(final[k]);});
+}
+// Reuse an explicitly stored, orphaned case history ID only if the unique legacy
+// measured row corresponds to that same treatment day and the completed Writer response.
+function sbmRc49OrphanHistoryId_(a,h,doctor,histories,cases,effects){
+  var id=String(doctor['改善履歴ID']||'').trim(),cid=String(doctor['CaseID']||'').trim(),d,w;
+  if(!/^H\d{6}$/.test(id)||!sbmRc48SameArticle_(a,doctor['記事ID'],doctor['記事URL']))return '';
+  if(histories.some(function(x){return x!==h&&String(x['改善履歴ID']||'').trim()===id;})||cases.filter(function(x){return String(x['改善履歴ID']||'').trim()===id;}).length!==1||effects.some(function(x){return String(x['改善履歴ID']||'').trim()===id;}))return '';
+  try{d=JSON.parse(String(doctor['Doctor結果JSON']||''));w=JSON.parse(String(doctor['Writer結果JSON']||''));}catch(e){return '';}
+  if(!sbmRc48WriterCompleted_(doctor,d)||String((d.workflow_handoff||{}).next_action||'')!=='WRITER'||sbmNormalizeUrl_(d.article_url||'')!==sbmNormalizeUrl_(a['記事URL']||'')||(w.article_url&&sbmNormalizeUrl_(w.article_url)!==sbmNormalizeUrl_(a['記事URL']||'')))return '';
+  var day=sbmV966ReviewDay_(h['改善日']),cm=cid.match(/^CASE-(\d{8})-/);
+  if(!day||!cm||cm[1]!==day||sbmV966ReviewDay_(doctor['作成日時'])!==day||sbmV966ReviewDay_(doctor['更新日時'])!==day||sbmV966ReviewDay_(w.completed_at)!==day)return '';
+  return id;
+}
+function sbmRc49MaxHistorySeq_(histories,cases,effects){
+  return histories.concat(cases,effects).reduce(function(n,r){var m=String(r['改善履歴ID']||'').trim().match(/^H(\d{6})$/);return m?Math.max(n,Number(m[1])):n;},0);
+}
+function sbmRc49LegacyRepairPlan_(a,articles,histories,cases,effects,normal,wf,today,freshId){
+  var aid=String(a['ArticleID']||'').trim(),url=sbmNormalizeUrl_(a['記事URL']||'');
+  if(!aid||!url||sbmNormalizeWorkState_(a['作業状態'])!=='🔄 再診処置'||! /^(経過観察終了・aDoctor再診待ち|旧方式・効果未確定のためaDoctor再診|aDoctor指定再診予定日到達)$/.test(String(a['作業理由']||'').trim()))return null;
+  if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|統合済み|noindex|急落|前倒し|緊急/i.test(String(a['管理フラグ']||'')+' '+String(a['記事ステータス']||'')+' '+String(a['作業理由']||'')))return null;
+  function match(id,u){return String(id||'').trim()===aid||sbmNormalizeUrl_(u||'')===url;}
+  if(articles.filter(function(x){return match(x['ArticleID'],x['記事URL']);}).length!==1)return null;
+  var group=histories.filter(function(x){return match(x['ArticleID'],x['記事URL']);}),related=cases.filter(function(x){return match(x['記事ID'],x['記事URL']);});
+  if(group.some(function(x){return !sbmRc48SameArticle_(a,x['ArticleID'],x['記事URL']);})||related.some(function(x){return !sbmRc48SameArticle_(a,x['記事ID'],x['記事URL']);})||related.length>1||effects.some(function(x){return match(x['ArticleID'],x['記事URL']);}))return null;
+  var pairs=[];
+  group.forEach(function(draft){group.forEach(function(final){if(draft!==final&&sbmRc49LegacyPair_(draft,final,today))pairs.push({draft:draft,final:final});});});
+  if(pairs.length!==1)return null;
+  var pair=pairs[0],h=sbmLatestMonitoringHistories_(group)[0],doctor=related[0]||{};
+  if(!h||!h._rowNumber||!pair.draft._rowNumber||!pair.final._rowNumber)return null;
+  var archived=pair.draft['モニター状態']==='SUPERSEDED',hid=String(h['改善履歴ID']||'').trim(),assigned=false;
+  if(!hid){
+    if(h!==pair.final||h['モニター状態']!=='REVIEW_REQUIRED')return null;
+    hid=doctor.CaseID?sbmRc49OrphanHistoryId_(a,h,doctor,histories,cases,effects):freshId;
+    if(!/^H\d{6}$/.test(hid||''))return null;
+    assigned=true;
+  }else if(h!==pair.final&&pair.final['モニター状態']!=='SUPERSEDED')return null;
+  var virtual=histories.map(function(x){
+    if(x===h)return Object.assign({},x,{'改善履歴ID':hid});
+    if(x===pair.draft)return Object.assign({},x,{'モニター状態':'SUPERSEDED'});
+    return x;
+  }),vh=virtual[histories.indexOf(h)];
+  if(sbmRc48ReviewQueueProtected_(a,vh,articles,virtual,cases,normal,wf))return null;
+  // Unknown intent is not permission to relink or archive. A genuine due reservation
+  // and a proven material loss are the only legitimate KEEP outcomes.
+  var decision=sbmRc48ReviewQueueDecision_(a,vh,doctor,today);
+  if(decision.action==='KEEP'&&!['DOCTOR_DUE','MATERIAL_RECOVERABLE_LOSS'].includes(decision.reason))return null;
+  if(archived&&!assigned)return null;
+  var changes=[];
+  function add(row,key,value){if(sbmRc49CellKey_(row[key])!==sbmRc49CellKey_(value))changes.push({row:row,key:key,value:value});}
+  if(assigned){
+    var existing=String(h['最終総括']||''),note='【RC49旧履歴ID補完】'+(doctor.CaseID?'同日完了の一意なDoctor案件の保存IDを復元。':'識別ID未設定の旧履歴に新規IDを付与。')+'既存の測定・改善内容は保持。';
+    if(existing.indexOf('【RC49旧履歴ID補完】')<0)add(h,'最終総括',(existing?existing+'\n':'')+note);
+    add(h,'改善履歴ID',hid);
+  }
+  if(!archived){
+    var old=String(pair.draft['最終総括']||'');
+    if(old.indexOf('【RC49旧履歴重複整理】')<0)add(pair.draft,'最終総括',(old?old+'\n':'')+'【RC49旧履歴重複整理】翌日の同一改善内容・同一測定予定・同一基準値の記録へ継承済み。元の記録は削除せず保持。');
+    add(pair.draft,'モニター状態','SUPERSEDED');
+  }
+  if(changes.some(function(x){return String(x.value).length>49000;}))return null;
+  return {changes:changes,assigned:assigned,newId:assigned&&!doctor.CaseID?hid:'',decision:decision.action};
+}
+function sbmRc49RepairLegacyHistoryLinks_(now){
+  var result={checked:0,linked:0,archived:0,protected:0};
+  var articles=sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB)||[],queued=articles.filter(function(a){return sbmNormalizeWorkState_(a['作業状態'])==='🔄 再診処置';});
+  if(!queued.length)return result;
+  var histories=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[],cases=sbmRowsAsObjects_(SBM_SHEETS.DOCTOR_CASES)||[],effects=sbmRowsAsObjects_(SBM_SHEETS.EFFECT)||[];
+  var wf=sbmDoctorWorkflowResumeIndex_(),normal=sbmFindAllNormalImprovementWorkflows_(wf)||[];
+  var sheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY),hm=sheet?sbmHeaderMap_(sheet):{};
+  if(!sheet||!['最終総括','モニター状態','改善履歴ID','ArticleID','記事URL'].every(function(k){return !!hm[k];}))return result;
+  var today=Utilities.formatDate(now||new Date(),SBM_DEFAULTS.TIMEZONE,'yyyyMMdd'),props=PropertiesService.getDocumentProperties(),seq=Math.max(sbmRc49MaxHistorySeq_(histories,cases,effects),Number(props.getProperty('SBM_HISTORY_ID_SEQ'))||0);
+  queued.forEach(function(a){
+    result.checked++;
+    var fresh=Number.isSafeInteger(seq)&&seq<999999?'H'+('000000'+(seq+1)).slice(-6):'';
+    var plan=sbmRc49LegacyRepairPlan_(a,articles,histories,cases,effects,normal,wf.meta||{},today,fresh);
+    if(!plan){result.protected++;return;}
+    var rows={};plan.changes.forEach(function(x){rows[x.row._rowNumber]=x.row;});
+    // Re-read the entire affected row at commit to protect against stale snapshots.
+    if(Object.keys(rows).some(function(n){var old=rows[n],live=sbmRowRecord_(sheet,Number(n));return !live||Object.keys(old).some(function(k){return k!=='_rowNumber'&&hm[k]&&sbmRc49CellKey_(old[k])!==sbmRc49CellKey_(live[k]);});})){result.protected++;return;}
+    if(plan.newId){seq++;props.setProperty('SBM_HISTORY_ID_SEQ',String(seq));}
+    var done=[];
+    try{
+      plan.changes.forEach(function(x){done.push({x:x,old:x.row[x.key]});sheet.getRange(x.row._rowNumber,hm[x.key]).setValue(x.value);});
+      plan.changes.forEach(function(x){x.row[x.key]=x.value;});
+      if(plan.assigned)result.linked++;
+      if(plan.changes.some(function(x){return x.key==='モニター状態';}))result.archived++;
+    }catch(e){
+      done.reverse().forEach(function(o){try{sheet.getRange(o.x.row._rowNumber,hm[o.x.key]).setValue(o.old===undefined?'':o.old);}catch(ignore){}});
+      result.protected++;try{sbmLog_('RC49LegacyHistory','Warning',String(a['ArticleID'])+' '+String(e));}catch(ignoreLog){}
+    }
+  });
+  try{sbmLog_('RC49LegacyHistory','Info',JSON.stringify(result));}catch(ignoreLog){}
+  return result;
 }
 
 // RC48: classify only the latest, matching cycle. No new measurement or historical diagnosis is generated.
@@ -33213,6 +33355,8 @@ function sbmV972PlanWithAnchor_(plan,anchor){
   return out;
 }
 function sbmV972ReadPlan_(raw){
+  // An empty old plan is missing evidence, not a malformed nonempty JSON document.
+  if(typeof raw==='string'&&!raw.trim())return {ok:false,reason:'LEGACY_UNVERIFIED'};
   try{var plan=typeof raw==='string'?JSON.parse(raw):raw;var m=plan&&plan.measurement_v972;if(!m)return {ok:false,reason:'LEGACY_UNVERIFIED'};
     if(m.version!==2||!m.anchor||!m.anchor.ok||sbmV972IsoDay_(m.anchor.day)!==m.anchor.day||!m.measurements||typeof m.measurements!=='object')return {ok:false,reason:'INVALID_MEASUREMENT_PLAN'};
     return {ok:true,measurement:m};

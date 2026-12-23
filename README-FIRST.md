@@ -1,3 +1,7 @@
+# SIMS Manager v9.9.0-RC49 — 旧改善履歴の識別・重複整合（UAT候補）
+
+旧改善履歴の重複状態と欠落した識別IDを安全に整理し、明示再診予約を維持します。詳細は RC49-LEGACY-HISTORY-RECOVERY.md。正式配布前。
+
 # SIMS Manager v9.9.0-RC48 — 再診予約・旧再診状態の整合（UAT候補）
 
 日次処理で旧再診の状態不整合を安全に整理し、明示されたaDoctor予約と効果測定を保護します。詳細は RC48-REVIEW-QUEUE-RECONCILIATION.md。正式配布前。
