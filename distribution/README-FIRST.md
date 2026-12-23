@@ -1,3 +1,7 @@
+# SIMS Manager v9.9.0-RC48 — 再診予約・旧再診状態の整合（UAT候補）
+
+日次処理で旧再診の状態不整合を安全に整理し、明示されたaDoctor予約と効果測定を保護します。詳細は RC48-REVIEW-QUEUE-RECONCILIATION.md。正式配布前。
+
 # SIMS Manager v9.9.0-RC47 — 統合依頼時の参照専用記事の状態保護（UAT候補）
 
 aDoctor V2の構造化された統合元・統合先を厳密に採用し、参照専用記事の作業状態・測定を保護します。RC46以前の改修は維持。詳細は RC47-MERGE-REFERENCE-PROTECTION.md。正式配布前。

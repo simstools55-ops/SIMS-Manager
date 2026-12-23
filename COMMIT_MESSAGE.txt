@@ -1,1 +1,1 @@
-fix(sbm): protect reference-only articles in merge requests and preserve monitoring (v9.9.0-RC47)
+fix(sbm): reconcile legacy recheck queues and preserve explicit Doctor reservations (v9.9.0-RC48)

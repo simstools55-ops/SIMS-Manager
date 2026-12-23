@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC47
- * Release summary: RC47 protects reference-only articles during merge request generation and state updates.
+ * Current version: 9.9.0-RC48
+ * Release summary: RC48 reconciles legacy review queues and preserves explicit scheduled rechecks.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC47';
+const SBM_VERSION = '9.9.0-RC48';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -718,6 +718,9 @@ function sbmRunDailyFinalizeStageFromDialog() {
     // STEP3では修復・再装飾・Home再集計を行わない高速経路を使う。
     try { sbmProcessLog_('日次処理 ステージ遷移','STEP3_EFFECT_BEGIN','','',sbmSecondsSince_(started),'改善の推移更新を開始',startedText,sbmNowText_()); sbmDailyProfileCheckpoint_('STEP3_EFFECT_BEGIN','','',sbmSecondsSince_(started),'改善の推移更新を開始',startedText,sbmNowText_()); } catch(ignoreStageAudit3EffectBegin) {}
     var tEffect3 = new Date();
+    // RC48: restore legacy queue states before effect display and Today's rebuild.
+    var rc48ReviewRepair={changed:0};
+    try{rc48ReviewRepair=sbmRc48ReconcileReviewQueues_(new Date());}catch(eRc48){try{sbmLog_('RC48ReviewQueue','Warning',String(eRc48));}catch(ignoreRc48){}}
     var effectResult = sbmUpdateEffectivenessDailyFast_() || {};
     var effectRows = Number(effectResult.rows || 0);
     var measurementRecorded = Number(effectResult.recordedCount || 0);
@@ -748,7 +751,8 @@ function sbmRunDailyFinalizeStageFromDialog() {
     // v9.6.6: Doctor's explicit deferred review is independent of weekly measurement.
     // Reconcile before rebuilding Today's Improvement; repeated STEP3 is idempotent.
     // v9.6.8: reconcile only provably obsolete legacy review queues before today's rebuild.
-    var legacyReviewReconciled=sbmV968ReconcileLegacyReviews_(step3Shared,new Date());
+    // RC48 already reconciled the legacy queue before effect calculation; do not use the old sliding-window migration.
+    var legacyReviewReconciled=rc48ReviewRepair.changed;
     var scheduledReviews=sbmV966ActivateScheduledReviews_(step3Shared,new Date());
     step3Shared.latestMonitoring=sbmLatestMonitoringHistories_(step3Shared.histories);
     step3Shared.observationEndedCandidates=sbmObservationEndedTodayCandidates_(step3Shared);
@@ -7295,7 +7299,10 @@ function sbmObservationEndedTodayCandidates_(snapshot){
     // v9.8.1: stale legacy REVIEW_REQUIRED is not by itself a reason for a new diagnosis.
     // Do not mutate historical rows here; explicit aDoctor reservations always remain visible.
     var doc=sbmLatestDoctorCaseForArticle_(articleId,url)||{};
-    var booked=!!sbmV972LinkedReviewDay_(h,doc);
+    var bookingDay=sbmV972LinkedReviewDay_(h,doc);
+    var today=snapshot.reviewToday||Utilities.formatDate(new Date(),SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
+    if(bookingDay&&bookingDay>today)return null;
+    var booked=!!bookingDay;
     var decision=sbmV981ReviewDecision_(sbmV981HistoryMetrics_(h),booked);
     var pending=['WRITER_REQUEST_READY','MERGE_REQUEST_READY','USER_ACTION_REQUIRED','PUBLICATION_PENDING'].indexOf(String(doc['状態コード']||''))>=0;
     if(!decision.review&&!pending)return null;
@@ -7306,7 +7313,7 @@ function sbmObservationEndedTodayCandidates_(snapshot){
       articleId:articleId,
       kind:'🔄 再診処置',
       title:String(a['記事タイトル']||h['記事タイトル']||'').trim(),
-      reason:'現在の検索状況をaDoctorで再診します。過去の測定が不足する場合は効果未確定として扱います。',
+      reason:booked?'aDoctor指定再診予定日到達（'+bookingDay.slice(0,4)+'/'+bookingDay.slice(4,6)+'/'+bookingDay.slice(6)+'）。現在の検索状況を再診します。':'現在の検索状況をaDoctorで再診します。過去の測定が不足する場合は効果未確定として扱います。',
       estimate:'約10分',
       rank:String(a['記事ランク']||''),
       query:String(a['メインクエリ']||h['メインクエリ']||''),
@@ -9379,6 +9386,7 @@ function sbmHistoryLifecycleDisplay_(h){
   var life=sbmMonitoringLifecycleFromHistory_(h);
   if(life==='SUPERSEDED')return '後続改善へ移行済み';
   if(life==='INTERRUPTED_INFO_UPDATE')return '情報更新により観察終了';
+  if(life==='COMPLETED'&&/【RC48再診整理・完了】[^\n]*旧方式の効果未確定/.test(String(h['最終総括']||'')))return '効果未確定（観察終了）';
   return h['最終判定']||h['状態']||'測定待ち';
 }
 
@@ -10041,7 +10049,9 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
   }
 
   var complete=n>=state.target;
-  if(hm['状態'])write(hm['状態'],complete?'完了':'モニター中');
+  // RC48: keep the observation lifecycle active after 28 days if a separate Doctor reservation remains.
+  var reservedReview=!!(context&&context.reservedReviewDay);
+  if(hm['状態'])write(hm['状態'],complete&&!reservedReview?'完了':'モニター中');
   if(complete){
     var final=sbmBuildFinalAssessment_(judgment,metrics.ctrDelta,metrics.posDelta,metrics.clickDelta,state.target);
     var finalOutcome=state.target===4?sbmV965NewFinalOutcome_(judgment,true,metrics):sbmFinalImprovementOutcome_(judgment,true);
@@ -10051,7 +10061,7 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
     }
     historyRow['最終判定']=finalOutcome;
     if(hm['最終判定'])write(hm['最終判定'],finalOutcome);
-    if(hm['モニター状態'])write(hm['モニター状態'],sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED');
+    if(hm['モニター状態'])write(hm['モニター状態'],reservedReview?'ACTIVE':(sbmV965IsClosed_(finalOutcome)?'COMPLETED':'REVIEW_REQUIRED'));
     if(hm['最終総括'])write(hm['最終総括'],final.summary);
     if(hm['最終改善提案'])write(hm['最終改善提案'],final.proposal);
     historyRow['最終総括']=final.summary;
@@ -10063,7 +10073,7 @@ function sbmRecordWeeklyMeasurement_(historyRow,judgment,measuredAt,metrics,cont
   }
 
   if(atomic&&!complete)sh.getRange(target,1,1,pending.length).setValues([pending]);
-  return {recorded:true,count:n,target:state.target,complete:complete,observation:observation,finalOutcome:complete?finalOutcome:'経過観察中',extraJson:(n>4?String(current['追加測定JSON']||''):'')};
+  return {recorded:true,count:n,target:state.target,complete:complete,reservedReview:reservedReview,observation:observation,finalOutcome:complete?finalOutcome:'経過観察中',extraJson:(n>4?String(current['追加測定JSON']||''):'')};
 }
 
 
@@ -12743,7 +12753,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
         var saved=v972.measurement.measurements[String(state.count)];
         if(saved){var sm=sbmV972Metrics_(saved.comparison);if(sm){beforeCtr=sm.beforeCtr;currentCtr=sm.currentCtr;beforePos=sm.beforePos;currentPos=sm.currentPos;beforeClicks=sm.beforeClicks;currentClicks=sm.currentClicks;beforeImp=sm.beforeImp;currentImp=sm.currentImp;ctrDelta=sm.ctrDelta;posDelta=sm.posDelta;clickDelta=sm.clickDelta;impDelta=sm.impDelta;}}
       }
-      if(v972Effect&&!reserved972&&!options.viewOnly&&!state.complete&&dueReached&&state.target===4&&Date.now()-perfStart.getTime()<90000){
+      if(v972Effect&&(!reserved972||reviewDay972>today972)&&!options.viewOnly&&!state.complete&&dueReached&&state.target===4&&Date.now()-perfStart.getTime()<90000){
         v972Attempts++;
         if(!v972Cutoff)v972Cutoff=sbmV972FinalCutoff_(v972Property,sbmV972IsoDay_(now));
         var collected=sbmV972Collect_(v972Property,String(h['記事URL']||''),v972.measurement.anchor.day,v972Cutoff,null,v972.measurement.dailyCache);
@@ -12760,9 +12770,9 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
             if(raw.length>49000)break;
             historySheet.getRange(historyRowById[String(h['改善履歴ID'])],historyHeaderMap['改善計画JSON']).setValue(raw);
             h['改善計画JSON']=raw;
-            var recNew=sbmRecordWeeklyMeasurement_(h,j,now,m,measurementContext);
+            var recNew=sbmRecordWeeklyMeasurement_(h,j,now,m,Object.assign({},measurementContext,{reservedReviewDay:reserved972?reviewDay972:''}));
             if(!recNew.recorded)break;
-            recordedCount++;h[recNew.count+'回目測定日時']=now;h[recNew.count+'週']=j;h[recNew.count+'回目SIMS寸評']=recNew.observation;h['最終判定']=recNew.finalOutcome;h['状態']=recNew.complete?'完了':'モニター中';h['モニター状態']=recNew.complete?(sbmV965IsClosed_(recNew.finalOutcome)?'COMPLETED':'REVIEW_REQUIRED'):'ACTIVE';
+            recordedCount++;h[recNew.count+'回目測定日時']=now;h[recNew.count+'週']=j;h[recNew.count+'回目SIMS寸評']=recNew.observation;h['最終判定']=recNew.finalOutcome;h['状態']=recNew.complete&&!recNew.reservedReview?'完了':'モニター中';h['モニター状態']=recNew.complete&&!recNew.reservedReview?(sbmV965IsClosed_(recNew.finalOutcome)?'COMPLETED':'REVIEW_REQUIRED'):'ACTIVE';
             beforeCtr=m.beforeCtr;currentCtr=m.currentCtr;beforePos=m.beforePos;currentPos=m.currentPos;beforeClicks=m.beforeClicks;currentClicks=m.currentClicks;beforeImp=m.beforeImp;currentImp=m.currentImp;ctrDelta=m.ctrDelta;posDelta=m.posDelta;clickDelta=m.clickDelta;impDelta=m.impDelta;
             state=sbmHistoryMeasurementState_(h);
           }
@@ -12882,7 +12892,7 @@ function sbmUpdateEffectivenessCore_(showAlert,options){
       }
     }
 
-    if(reserved972){due=sbmParseDate_(reviewDay972.slice(0,4)+'-'+reviewDay972.slice(4,6)+'-'+reviewDay972.slice(6));judgment='追加経過観察';next='aDoctor指定再診予定日まで経過観察';comment='通常の効果判定は保留します。';measurementLabel='追加経過観察中';}
+    if(reserved972){due=sbmParseDate_(reviewDay972.slice(0,4)+'-'+reviewDay972.slice(4,6)+'-'+reviewDay972.slice(6));judgment='追加経過観察';next='aDoctor指定再診予定日まで経過観察';comment=v972Effect?'同日数の効果測定は継続し、明示予約も保持します。':'通常の効果判定は保留します。';measurementLabel='追加経過観察中';}
     else if(v972Hold){judgment=legacyReference972?sbmV972LegacyDisplay_(state):'測定待ち';rating='';next='旧方式の評価期間を確認できないため判定保留';comment=legacyReference972?'旧判定は参考。現在値は記事管理の値であり、改善前と比較できません。':'旧測定履歴は保持します。';measurementLabel='測定待ち';}
     rows.push([false,improveDate,elapsed,due||'【経過観察終了】',state.count+'週／'+state.target+'週',h['記事タイトル'],h['ArticleID'],h['改善経路']||h['改善方法']||'通常改善',beforeClicks,currentClicks,beforeImp,currentImp,judgment,h['記事URL'],h['改善概要'],h['変更箇所'],clickDelta,impDelta,beforeCtr,currentCtr,ctrDelta,beforePos,currentPos,posDelta,h['期待CTR効果'],h['期待クリック効果'],rating,next,comment,state.latestDate||'',measurementLabel,h['改善履歴ID']||'']);
   });
@@ -15998,7 +16008,7 @@ function sbmSpecialDiagnosisConflict_(article,historyRows,caseRows,normalEntries
   if(flag==='管理対象外'||/削除|アーカイブ|非公開/.test(work))return '管理対象外の記事は診断できません。';
   if(/改善中|処置中|治療中|診療中/.test(work))return 'この記事の作業状態は「改善中」です。「未完了の作業を再開」から該当記事の作業を続けて完了してください。改善ナビを誤って開いただけで、記事を修正・公開していない場合は「取りやめる」を選び、記事詳細を開き直して特別診断を依頼してください。取りやめ済みで未完了一覧に表示されない場合は、記事状態の不整合です。手動で状態を変更せずSIMS運営に確認してください。';
   if(/保留/.test(work))return 'この記事の作業状態は「保留」です。「未完了の作業を再開」から既存案件を確認し、処置を完了または適切に取りやめてから特別診断を依頼してください。';
-  if(/再診処置/.test(work))return 'この記事の作業状態は「再診処置」です。「今日の改善」または「未完了の作業を再開」から既存の再診を完了してください。';
+  if(/再診処置/.test(work))return 'この記事の作業状態は「再診処置」です。「今日の改善」または「未完了の作業を再開」から既存の再診を完了してください。一覧にない場合は日次処理を再実行し、状態が解消しなければ手動変更せずSIMS運営へ確認してください。';
   if(/急落/.test(work))return 'この記事の作業状態は「急落」です。「今日の改善」から既存の急落対応を優先してください。';
   if(/今日の改善/.test(work))return 'この記事の作業状態は「今日の改善」です。「今日の改善」から既存の候補・処置を確認してから特別診断を依頼してください。';
   var aid=String(article['ArticleID']||'').trim(),url=sbmNormalizeUrl_(article['記事URL']||'');
@@ -19230,7 +19240,8 @@ function sbmDoctorMonitoringReviewDays_(doctor,n){
   doctor=doctor||{};n=n||{};
   var candidates=[
     doctor.next_review&&doctor.next_review.review_after_days,
-    sbmDoctorUserTreatmentMonitor_(doctor)&&doctor.reexamination&&doctor.reexamination.review_after_days,
+    doctor.reexamination&&doctor.reexamination.review_after_days,
+    doctor.follow_up&&doctor.follow_up.review_after_days,
     doctor.review_schedule&&doctor.review_schedule.review_after_days,
     doctor.review_schedule&&doctor.review_schedule.next_review_after_days,
     doctor.presentation&&doctor.presentation.review_after_days
@@ -22023,8 +22034,9 @@ function sbmDoctorNormalizeCaseResult_(o){
     var closeMonitoringV2=(explicitNextActionV2==='CLOSE_MONITORING'||keepClosureV2);
     var normalCloseV2=(explicitNextActionV2==='NORMAL_CLOSE'||closeMonitoringV2||(!explicitNonCloseV2&&!treatmentIntentV2&&(serpOutcomeV2==='LOW_DEMAND_MAINTAIN'||serpOutcomeV2==='LOW_PRIORITY_SERP_STRUCTURE')));
     if(normalCloseV2){writerReadyV2=false;mergeReadyV2=false;manualReviewV2=false;monitorV2=false;}
-    var reviewDateV2=review.next_review_target_date||re.recommended_date||'';
-    var reviewAfterDaysV2=Number(review.next_review_after_days||review.review_after_days||0);
+    var fuV2=o.follow_up||{};
+    var reviewDateV2=review.next_review_target_date||re.recommended_date||(monitorV2&&(re.scheduled_date||re.review_date||fuV2.next_review_date))||'';
+    var reviewAfterDaysV2=Number(review.next_review_after_days||review.review_after_days||(monitorV2&&(re.review_after_days||fuV2.review_after_days))||0);
     if(!reviewDateV2&&reviewAfterDaysV2>0){var rd=new Date();rd.setDate(rd.getDate()+reviewAfterDaysV2);reviewDateV2=Utilities.formatDate(rd,SBM_DEFAULTS.TIMEZONE,'yyyy-MM-dd');}
     return {format:format,caseId:String(o.case_id||cc.case_id||cc.individual_case_id||''),diagnosisId:o.diagnosis_id||cc.case_id||'',diagnosisStatus:d.status||d.primary_hypothesis||d.summary||'',primaryCode:d.primary_code||d.primary_hypothesis||d.code||serpOutcomeV2||'',priority:d.priority||t.priority||'',action:normalCloseV2?'NORMAL_CLOSE':((writerReadyV2||mergeReadyV2)?'TREATMENT_RECOMMENDED':(manualReviewV2?'MANUAL_REVIEW':(monitorV2?'MONITOR':t.action||t.strategy||''))),treatmentLevel:t.treatment_level||t.strategy||'',destination:mergeReadyV2?'SIMS_MERGE':(writerReadyV2?'SIMS_WRITER':ref.destination||''),allowed:allowedV2,blocked:blockedV2,reviewDate:normalCloseV2?'':reviewDateV2,locked:!writerReadyV2&&!mergeReadyV2&&!!((o.workflow&&o.workflow.workflow_locked)||(o.dependencies&&o.dependencies.doctor_treatment_allowed===false)||(o.dependencies&&o.dependencies.lock_reference_id)),nextAction:normalCloseV2?'NORMAL_CLOSE':(explicitNextActionV2||(mergeReadyV2?'MERGE':writerReadyV2?'WRITER':manualReviewV2?'USER_CONFIRMATION':monitorV2?'MONITOR':'')),writerReady:writerReadyV2,mergeReady:mergeReadyV2,manualReview:manualReviewV2,monitor:monitorV2,additionalDiagnosis:additionalDiagnosisV2.required,additionalDiagnosisSpec:additionalDiagnosisV2,normalClose:normalCloseV2,closeMonitoring:closeMonitoringV2,restore:restoreV2,serpOutcome:serpOutcomeV2,lowSampleSerp:lowSerp,writerReferrals:[],mergeReferrals:mergeReadyV2?[ref]:[]};
   }
@@ -22774,7 +22786,8 @@ function sbmDoctorPurgeResumeDataAfterEffectTransfer_(articleId,articleUrl,caseI
     if(!same)return;
     if((String(m.workflow_type||'').trim()==='EFFECT_AFTER_OBSERVATION'&&m.explicit_new_cycle===true)||(sbmSpecialDiagnosisPendingMonitorMeta_(m)&&!explicit[cid]))preserve[cid]=1;
   });
-  var removedCases=[];
+  var removedCases=[],currentHistoryId='';
+  try{currentHistoryId=sbmDoctorLatestHistoryIdForArticle_(articleId,articleUrl);}catch(ignoreCurrentHistory){}
   try{
     var sh=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.DOCTOR_CASES);
     if(sh&&sh.getLastRow()>1){
@@ -22783,6 +22796,11 @@ function sbmDoctorPurgeResumeDataAfterEffectTransfer_(articleId,articleUrl,caseI
         var r=vals[i],cid=hm['CaseID']?String(r[hm['CaseID']-1]||'').trim():'',aid=hm['記事ID']?String(r[hm['記事ID']-1]||'').trim():'',url=hm['記事URL']?sbmNormalizeUrl_(r[hm['記事URL']-1]||''):'';
         var same=(articleId&&aid===articleId)||(articleUrl&&url===articleUrl);
         if(!same&&!explicit[cid])continue;
+        // RC48: retain only the current, explicitly reserved monitoring Case after transfer.
+        if(same&&currentHistoryId&&hm['改善履歴ID']&&String(r[hm['改善履歴ID']-1]||'').trim()===currentHistoryId){
+          var booking={};['状態コード','Doctor結果JSON','再診予定日','確認日時','CaseID','記事ID','記事URL','治療アクション','Writer結果JSON'].forEach(function(k){if(hm[k])booking[k]=r[hm[k]-1];});
+          if((articleId&&aid===articleId)&&(!articleUrl||url===articleUrl)&&sbmV967ExplicitReviewDay_(booking))preserve[cid]=1;
+        }
         if(preserve[cid])continue;
         if(cid)removedCases.push(cid);sh.deleteRow(i+2);
       }
@@ -22856,7 +22874,7 @@ function sbmPurgeUnfinishedDataForEffectTransferred_(snapshot){
         var cid=ch['CaseID']?String(r[ch['CaseID']-1]||'').trim():'',aid=ch['記事ID']?String(r[ch['記事ID']-1]||'').trim():'',url=ch['記事URL']?sbmNormalizeUrl_(r[ch['記事URL']-1]||''):'';
         var hid=ch['改善履歴ID']?String(r[ch['改善履歴ID']-1]||'').trim():'';
         if(hid&&targetHistory[hid]&&ch['状態コード']&&['MONITORING','SPECIAL_MONITOR_KEEP'].indexOf(String(r[ch['状態コード']-1]||''))>=0){
-          var candidate={};['状態コード','Doctor結果JSON','再診予定日','確認日時'].forEach(function(k){if(ch[k])candidate[k]=r[ch[k]-1];});
+          var candidate={};['状態コード','Doctor結果JSON','再診予定日','確認日時','CaseID','記事ID','記事URL','治療アクション','Writer結果JSON'].forEach(function(k){if(ch[k])candidate[k]=r[ch[k]-1];});
           if(sbmV967ExplicitReviewDay_(candidate))preserve[cid]=1;
         }
         var remove=((aid&&targetIds[aid])||(url&&targetUrls[url]))&&!preserve[cid];
@@ -26766,7 +26784,17 @@ function sbmDoctorStoreWriterTreatmentResult_(o,publishedConfirmed){
     if(previousHistoryId&&previousHistoryId!==committedHistoryId){try{sbmSetMonitoringLifecycleByHistoryId_(previousHistoryId,'SUPERSEDED');}catch(eClosePrevious){sbmLog_('DoctorClosePreviousMonitoring','Warning',String(eClosePrevious));}}
     rec.values[rec.hm['状態コード']-1]='MONITORING';rec.values[rec.hm['状態']-1]='モニター中';
     if(rec.hm['改善履歴ID'])rec.values[rec.hm['改善履歴ID']-1]=committedHistoryId;
-    if(rec.hm['再診予定日'])rec.values[rec.hm['再診予定日']-1]=sbmDateAfterDaysText_(Number(o.recommended_review_days||28)||28);
+    if(rec.hm['再診予定日']){
+      var reviewDays=Number(o.recommended_review_days||28)||28,reviewDate='';
+      try{var sourceDoctor=JSON.parse(String(rec.values[rec.hm['Doctor結果JSON']-1]||'')),explicitRe=sourceDoctor.reexamination||{},explicitRs=sourceDoctor.review_schedule||{};
+        if(explicitRe.required===true&&String((sourceDoctor.workflow_handoff||{}).next_action||'').toUpperCase()==='WRITER'){
+          var requestedDay=sbmV966ReviewDay_(explicitRs.next_review_target_date||explicitRe.target_date||explicitRe.recommended_date||explicitRe.scheduled_date||explicitRe.review_date);
+          if(requestedDay)reviewDate=requestedDay.slice(0,4)+'-'+requestedDay.slice(4,6)+'-'+requestedDay.slice(6);
+          var requestedDays=Number(explicitRs.next_review_after_days||explicitRs.review_after_days||explicitRe.review_after_days||0);if(isFinite(requestedDays)&&requestedDays>0)reviewDays=requestedDays;
+        }
+      }catch(ignoreBookingDate){}
+      rec.values[rec.hm['再診予定日']-1]=reviewDate||sbmDateAfterDaysText_(reviewDays);
+    }
   }else if(status==='PARTIAL'&&publicationStatus==='PUBLIC_OK_READY'&&!publishedConfirmed){
     // Not an editorial decision: the author has not confirmed that the publish-ready changes went live.
     rec.values[rec.hm['状態コード']-1]='WRITER_IN_PROGRESS';rec.values[rec.hm['状態']-1]='公開完了の確認待ち';
@@ -32847,29 +32875,41 @@ function sbmV966ReviewEligible_(article,history,doctor,nowDay){
   article=article||{};history=history||{};doctor=doctor||{};
   var work=sbmNormalizeWorkState_(article['作業状態']||'');
   // Never override urgent, active or already-queued work.
-  if(work!=='✔️ 完了')return false;
+  if(work!=='✔️ 完了'&&!(work==='👀 モニター中'&&sbmMonitoringLifecycleFromHistory_(history)==='COMPLETED'))return false;
   if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|noindex/i.test(String(article['管理フラグ']||'')+' '+String(article['記事ステータス']||'')))return false;
   if(!String(history['改善履歴ID']||'').trim() ||
      String(history['改善履歴ID']||'').trim()!==String(doctor['改善履歴ID']||'').trim())return false;
   if(!sbmV965IsClosed_(String(history['最終判定']||'').trim()))return false;
-  var due=sbmV967ExplicitReviewDay_(doctor);
+  var due=sbmV972LinkedReviewDay_(history,doctor);
   return !!(due&&nowDay&&due<=nowDay);
 }
+// RC48: explicit, independent reservations, not ordinary Writer measurement dates.
+function sbmRc48WriterCompleted_(doctor,parsed){
+  if(String(doctor['状態コード']||'').trim().toUpperCase()!=='MONITORING')return false;
+  if(String(doctor['治療アクション']||'').trim().toUpperCase()!=='TREATMENT_RECOMMENDED')return false;
+  var cid=String(doctor['CaseID']||'').trim(),aid=String(doctor['記事ID']||'').trim(),writer;
+  try{writer=JSON.parse(String(doctor['Writer結果JSON']||''));}catch(e){return false;}
+  return !!(cid&&aid&&parsed&&writer&&String(parsed.case_id||'')===cid&&String(parsed.article_id||'')===aid&&String(writer.case_id||'')===cid&&String(writer.article_id||'')===aid&&String(writer.treatment_status||'').toUpperCase()==='COMPLETED');
+}
 function sbmV967ExplicitReviewDay_(doctor){
+  doctor=doctor||{};
   var parsed;try{parsed=JSON.parse(String(doctor['Doctor結果JSON']||''));}catch(e){return '';}
   if(!parsed||typeof parsed!=='object')return '';
   var code=String(doctor['状態コード']||'').toUpperCase();
-  if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code))return '';
-  var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{},rs=parsed.review_schedule||{};
-  var intent=[t.action,t.strategy,w.next_action,re.action].map(function(x){return String(x||'').toUpperCase();});
-  if(!intent.some(function(x){return /^(WAIT|MONITOR|DOCTOR_MONITOR)$/.test(x);}))return '';
+  if(/SUPERSEDED|CANCELLED|CANCELED|COMPLETED_REEXAM/.test(code)||/^(COMPLETED|NORMAL_CLOSE|CLOSED)$/.test(code))return '';
+  var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{},rs=parsed.review_schedule||{},fu=parsed.follow_up||{};
+  var intent=[t.action,t.strategy,w.next_action,re.action].map(function(x){return String(x||'').trim().toUpperCase();});
+  var legacyKeep=intent[1]==='WAIT'&&intent[2]==='KEEP'&&String(w.followup_mode||'').toUpperCase()==='MONITOR'&&String(w.handoff_mode||'').toUpperCase()==='RETURN_TO_SBM_FOR_MONITORING'&&/^(MONITORING|SPECIAL_MONITOR_KEEP)$/.test(code);
+  // A positive required flag is more than an ordinary 28-day Writer check. Require completed, matching treatment before recognizing it.
+  var writerRequired=intent[2]==='WRITER'&&re.required===true&&sbmRc48WriterCompleted_(doctor,parsed);
+  if(!writerRequired&&!intent.some(function(x){return /^(WAIT|MONITOR|DOCTOR_MONITOR)$/.test(x);}))return '';
   var confirmedUserMonitor=code==='MONITORING'&&!!String(doctor['確認日時']||'').trim()&&sbmDoctorUserTreatmentMonitor_(parsed);
-  if(intent.some(function(x){return /^(WRITER|MERGE|RESTORE|NORMAL_CLOSE|CLOSE_MONITORING|KEEP)$/.test(x)||(x==='USER_CONFIRMATION'&&!confirmedUserMonitor);}))return '';
+  if(intent.some(function(x){return /^(MERGE|RESTORE|NORMAL_CLOSE|CLOSE_MONITORING)$/.test(x)||(x==='WRITER'&&!writerRequired)||(x==='KEEP'&&!legacyKeep)||(x==='USER_CONFIRMATION'&&!confirmedUserMonitor);}))return '';
   if(confirmedUserMonitor&&doctor['再診予定日']&&(re.required===true||re.review_date||re.review_after_days||rs.next_review_target_date||rs.next_review_after_days))return sbmV966ReviewDay_(doctor['再診予定日']);
-  var explicit=rs.next_review_target_date||re.target_date||re.recommended_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
+  var explicit=rs.next_review_target_date||re.target_date||re.recommended_date||re.scheduled_date||re.review_date||fu.next_review_date||(parsed.next_review||{}).recommended_date||(parsed.workflow||{}).next_review_recommended||parsed.next_review_date;
   if(explicit)return sbmV966ReviewDay_(explicit);
   // Explicit relative review interval only; never infer from a populated sheet date alone.
-  var days=Number(rs.next_review_after_days||rs.review_after_days||re.review_after_days||(parsed.next_review||{}).review_after_days||0);
+  var days=Number(rs.next_review_after_days||rs.review_after_days||re.review_after_days||fu.review_after_days||(parsed.next_review||{}).review_after_days||0);
   return isFinite(days)&&days>0?sbmV966ReviewDay_(doctor['再診予定日']):'';
 }
 function sbmV967ReviewIndex_(snapshot){
@@ -32902,6 +32942,110 @@ function sbmV966ActivateScheduledReviews_(snapshot,now){
     }
   });
   return count;
+}
+
+// RC48: classify only the latest, matching cycle. No new measurement or historical diagnosis is generated.
+function sbmRc48SameArticle_(a,id,url){
+  return String(a['ArticleID']||'').trim()===String(id||'').trim()&&!!sbmNormalizeUrl_(a['記事URL']||'')&&sbmNormalizeUrl_(a['記事URL']||'')===sbmNormalizeUrl_(url||'');
+}
+function sbmRc48ReviewQueueDecision_(a,h,doctor,today){
+  a=a||{};h=h||{};doctor=doctor||{};
+  var keep={action:'KEEP'},work=sbmNormalizeWorkState_(a['作業状態']),life=sbmMonitoringLifecycleFromHistory_(h);
+  if(work!=='🔄 再診処置'||!String(a['ArticleID']||'').trim()||!h['改善履歴ID']||!sbmRc48SameArticle_(a,h['ArticleID'],h['記事URL']))return keep;
+  if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|統合済み|noindex|急落|前倒し|緊急/i.test(String(a['管理フラグ']||'')+' '+String(a['記事ステータス']||'')+' '+String(a['作業理由']||'')))return keep;
+  if(!/^(経過観察終了・aDoctor再診待ち|旧方式・効果未確定のためaDoctor再診|aDoctor指定再診予定日到達)$/.test(String(a['作業理由']||'').trim()))return keep;
+  // Recover a prior interrupted history commit only after validating current reservation and case guards.
+  var finish=life==='COMPLETED'&&String(h['最終総括']||'').indexOf('【RC48再診整理・完了】')>=0&&sbmV965IsClosed_(String(h['最終判定']||''));
+  if(!finish&&['ACTIVE','REVIEW_REQUIRED'].indexOf(life)<0)return keep;
+  var day=sbmV972LinkedReviewDay_(h,doctor);
+  if(day){
+    if(!sbmRc48SameArticle_(a,doctor['記事ID'],doctor['記事URL']))return keep;
+    return day<=today?{action:'KEEP',reason:'DOCTOR_DUE'}:{action:'MONITOR',reason:'aDoctor指定再診予定日まで追加経過観察',day:day};
+  }
+  // A legacy MONITOR case with uncertain reservation intent must not be silently released.
+  if(doctor['CaseID']){
+    if(!sbmRc48SameArticle_(a,doctor['記事ID'],doctor['記事URL']))return keep;
+    var code=String(doctor['状態コード']||'').toUpperCase(),d;
+    if(code==='MONITORING'){
+      try{d=JSON.parse(String(doctor['Doctor結果JSON']||''));}catch(e){return keep;}
+      var prospective=Object.assign({},h,{'モニター状態':'COMPLETED','最終判定':'現状維持で完了'});
+      if(!sbmRc45OrdinaryTreatmentReviewFinished_(Object.assign({},a,{'作業状態':'✔️ 完了'}),doctor,[prospective]))return keep;
+    }else if(!/^(COMPLETED|CANCELLED|CANCELED|NORMAL_CLOSE|SUPERSEDED(?:_.*)?)$/.test(code))return keep;
+    if(sbmV969DoctorActionGuard_(doctor,String(h['改善履歴ID'])))return keep;
+  }
+  if(finish)return {action:'FINISH',reason:'RC48再診整理・効果判定済み又は未確定で終了'};
+  var state=sbmHistoryMeasurementState_(h),plan=sbmV972ReadPlan_(h['改善計画JSON']);
+  if(plan.reason==='INVALID_MEASUREMENT_PLAN')return keep;
+  if(sbmV972ObservationRoute_(h))return keep;
+  if(plan.ok&&plan.measurement.anchor.mode==='EFFECT_MEASUREMENT'){
+    if(!state.complete)return {action:'MONITOR',reason:'RC48再診整理・同日数の効果測定を継続'};
+    if(sbmV981ReviewDecision_(sbmV981HistoryMetrics_(h),false).review)return {action:'KEEP',reason:'MATERIAL_RECOVERABLE_LOSS'};
+    return {action:'CLOSE',reason:'RC48再診整理・重大な損失を確認できないため処置終了'};
+  }
+  // Old comparisons cannot prove a loss. After the originally scheduled observation window,
+  // finish the operation as unverified, not as a successful measurement. Keep all recorded samples.
+  if(plan.reason==='LEGACY_UNVERIFIED'){
+    if(!state.complete&&!sbmV972LegacyReviewDue_(plan,h,state,today))return {action:'MONITOR',reason:'RC48再診整理・旧観察予定期間を維持'};
+    return {action:'CLOSE',reason:'RC48再診整理・旧方式の効果未確定、追加再診不要'};
+  }
+  return keep;
+}
+// Active normal/Doctor/merge/special requests and duplicate identities are fail-closed.
+function sbmRc48ReviewQueueProtected_(a,h,articles,histories,cases,normal,wf){
+  var id=String(a['ArticleID']||'').trim(),u=sbmNormalizeUrl_(a['記事URL']||''),hid=String(h['改善履歴ID']||'').trim();
+  function matches(xid,xu){return String(xid||'').trim()===id||sbmNormalizeUrl_(xu||'')===u;}
+  if(!id||!u||!hid||articles.filter(function(r){return matches(r['ArticleID'],r['記事URL']);}).length!==1)return true;
+  if(histories.filter(function(r){return String(r['改善履歴ID']||'').trim()===hid;}).length!==1)return true;
+  if(histories.some(function(r){return r!==h&&matches(r['ArticleID'],r['記事URL'])&&(!sbmRc48SameArticle_(a,r['ArticleID'],r['記事URL'])||/^(ACTIVE|REVIEW_REQUIRED)$/.test(sbmMonitoringLifecycleFromHistory_(r)));}))return true;
+  if(normal.some(function(e){var m=e.meta||{};return matches(m.article_id,m.article_url);}))return true;
+  var active=/^(DOCTOR_DIAGNOSIS_PENDING|DOCTOR_DIAGNOSED|WRITER_REQUEST_READY|WRITER_IN_PROGRESS|PUBLICATION_PENDING|USER_ACTION_REQUIRED|USER_DECISION_REQUIRED|FOLLOW_UP_REQUEST_READY|TREATMENT_FAILED|MERGE_REQUEST_READY|MERGE_IN_PROGRESS|MERGE_RESULT_RECEIVED|MERGE_WRITER_IN_PROGRESS|MERGE_USER_ACTION_REQUIRED|MULTI_MERGE_STEP_COMPLETED|CREATOR_REQUEST_READY|CREATOR_IN_PROGRESS|NEW_ARTICLE_SETUP|NEW_ARTICLE_CREATOR_IN_PROGRESS|NEW_ARTICLE_PUBLICATION_PENDING|DOCTOR_NORMAL_CLOSE|WORKFLOW_LOCKED|RESTORE_REQUIRED)$/;
+  if(cases.some(function(c){return matches(c['記事ID'],c['記事URL'])&&(active.test(String(c['状態コード']||'').trim())||sbmSpecialDiagnosisPendingMonitorMeta_(wf[String(c['CaseID']||'')]));}))return true;
+  return Object.keys(wf).some(function(k){var m=wf[k]||{};return matches(m.article_id,m.article_url)&&(sbmSpecialDiagnosisPendingMonitorMeta_(m)||(/^(WAITING_RESPONSE|RESPONSE_RECEIVED|DOCTOR_RESPONSE_RECEIVED)$/.test(String(m.current_stage||''))&&/^(WAITING|PENDING)$/.test(String(m.registration_status||''))));});
+}
+function sbmRc48ReviewHistoryPatch_(h,d){
+  if(d.action!=='CLOSE'&&d.action!=='MONITOR')return {};
+  if(d.action==='MONITOR'&&h['モニター状態']==='ACTIVE'&&h['状態']==='モニター中'&&h['最終判定']==='経過観察中')return {};
+  var marker=d.action==='CLOSE'?'【RC48再診整理・完了】':'【RC48再診整理・観察継続】';
+  var note=marker+' '+d.reason+'。旧最終判定：'+String(h['最終判定']||'未設定')+'。従来の測定日・数値・診断結果は保持。';
+  var priorProposal=String(h['最終改善提案']||'');
+  if(priorProposal)note+=' 旧提案：'+priorProposal;
+  var old=String(h['最終総括']||''),summary=old.indexOf(marker)>=0?old:(old?old+'\n':'')+note;
+  var proposal=d.action==='CLOSE'?'追加再診は実施せず、通常の日次処理で状況を確認してください。':(d.day?'aDoctor指定再診予定日まで観察を継続してください。':'現在の観察を継続してください。');
+  return {'最終総括':summary,'最終改善提案':proposal,'最終判定':d.action==='CLOSE'?'現状維持で完了':'経過観察中','状態':d.action==='CLOSE'?'完了':'モニター中','モニター状態':d.action==='CLOSE'?'COMPLETED':'ACTIVE'};
+}
+function sbmRc48ReconcileReviewQueues_(now){
+  var result={checked:0,changed:0,closed:0,monitored:0,protected:0};
+  var articles=sbmRowsAsObjects_(SBM_SHEETS.ARTICLE_DB)||[],queued=articles.filter(function(a){return sbmNormalizeWorkState_(a['作業状態'])==='🔄 再診処置';});
+  if(!queued.length)return result;
+  var histories=sbmRowsAsObjects_(SBM_SHEETS.FEEDBACK_HISTORY)||[],cases=sbmRowsAsObjects_(SBM_SHEETS.DOCTOR_CASES)||[];
+  var ix=sbmV967ReviewIndex_({histories:histories,articleRows:articles}),wf=sbmDoctorWorkflowResumeIndex_(),normal=sbmFindAllNormalImprovementWorkflows_(wf)||[];
+  var sheet=SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SBM_SHEETS.FEEDBACK_HISTORY),hm=sheet?sbmHeaderMap_(sheet):{};
+  if(!sheet||!['最終判定','状態','モニター状態','最終総括','最終改善提案','改善履歴ID','ArticleID','記事URL'].every(function(k){return !!hm[k];}))return result;
+  var today=Utilities.formatDate(now||new Date(),SBM_DEFAULTS.TIMEZONE,'yyyyMMdd');
+  queued.forEach(function(a){
+    result.checked++;
+    var id=String(a['ArticleID']||'').trim(),h=ix.history[id],entry=ix.cases[id],doctor=entry&&entry.record||{};
+    if(!h||!h._rowNumber||sbmRc48ReviewQueueProtected_(a,h,articles,histories,cases,normal,wf.meta||{})){result.protected++;return;}
+    var d=sbmRc48ReviewQueueDecision_(a,h,doctor,today);
+    if(d.action==='KEEP'){result.protected++;return;}
+    var patch=sbmRc48ReviewHistoryPatch_(h,d),keys=Object.keys(patch),old={};
+    if(String(patch['最終総括']||'').length>49000){result.protected++;return;}
+    var live=sbmRowRecord_(sheet,h._rowNumber);
+    if(!live||String(live['改善履歴ID']||'')!==String(h['改善履歴ID']||'')||!sbmRc48SameArticle_(a,live['ArticleID'],live['記事URL'])||String(live['モニター状態']||'')!==String(h['モニター状態']||'')){result.protected++;return;}
+    var next=d.action==='MONITOR'?'👀 モニター中':'✔️ 完了';
+    try{
+      keys.forEach(function(k){old[k]=h[k];sheet.getRange(h._rowNumber,hm[k]).setValue(patch[k]);});
+      if(!sbmSetArticleWorkStateByIdentity_(id,String(a['記事URL']||''),next,d.reason))throw new Error('記事状態更新失敗');
+      keys.forEach(function(k){h[k]=patch[k];});a['作業状態']=next;
+      result.changed++;if(next==='✔️ 完了')result.closed++;else result.monitored++;
+    }catch(e){
+      // Best-effort rollback; the audit marker also permits recovery after interrupted history commit.
+      Object.keys(old).forEach(function(k){try{sheet.getRange(h._rowNumber,hm[k]).setValue(old[k]===undefined?'':old[k]);}catch(ignore){}});
+      result.protected++;try{sbmLog_('RC48ReviewQueue','Warning',id+' '+String(e));}catch(ignoreLog){}
+    }
+  });
+  try{sbmLog_('RC48ReviewQueue','Info',JSON.stringify(result));}catch(ignoreLog){}
+  return result;
 }
 
 /** v9.6.8: Conservative migration of legacy REVIEW_REQUIRED outcomes.
@@ -33151,6 +33295,8 @@ function sbmV972ObservationRoute_(h){
 // Reservation must belong to the current history, not an earlier Doctor case.
 function sbmV972LinkedReviewDay_(h,doctor){
   var id=String(h['改善履歴ID']||'').trim();
+  if(h['ArticleID']&&doctor['記事ID']&&String(h['ArticleID']).trim()!==String(doctor['記事ID']).trim())return '';
+  if(h['記事URL']&&doctor['記事URL']&&sbmNormalizeUrl_(h['記事URL'])!==sbmNormalizeUrl_(doctor['記事URL']))return '';
   return id&&id===String(doctor['改善履歴ID']||'').trim()&&String(h['改善経路']||'')!=='Creator Direct'?sbmV967ExplicitReviewDay_(doctor):'';
 }
 // Legacy dates are used only to schedule a fresh diagnosis, never as a measurement anchor.
