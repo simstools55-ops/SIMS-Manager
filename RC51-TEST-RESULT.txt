@@ -1,0 +1,119 @@
+=== tests/rc51_writer_publication_checkbox.js
+PASS generated dialog browser syntax
+PASS unchecked: server receives false, publication guard rejects, retry enabled
+PASS checked: actual server receiver gets true and unchanged PUBLIC_OK_READY JSON
+PASS follow-up: current referral identity is used
+PASS wrong special-diagnosis case is rejected before storage
+PASS legacy blank referral still uses actual checkbox without invented identity
+=== tests/rc50_doctor_copy_destination.js
+PASS actual generated browser scripts syntax
+PASS WRITER label, direct/async copy and unchanged payload
+PASS MERGE label, direct/async copy and unchanged payload
+PASS ADDITIONAL_DIAGNOSIS label, direct/async copy and unchanged payload
+PASS CREATOR label, direct/async copy and unchanged payload
+PASS RESTORE label, direct/async copy and unchanged payload
+PASS UNKNOWN label, direct/async copy and unchanged payload
+PASS clipboard rejection reports failure
+PASS empty request reports failure
+PASS registration, legacy registration and follow-up share destination; fallback helper uses it
+=== tests/rc49_legacy_history.js
+PASS 1 空欄の旧計画と破損JSONを区別
+PASS 2 IDのない旧2行：測定・旧判定は保持して古い下書きを終了、記録識別IDを付与
+PASS 3 履歴欠落の旧Doctorと同日完了Writerの一意なIDを復旧、予約でなければ終了
+PASS 4 旧Doctorの60日再診・明示予定日・Writer後42日再診を保護
+PASS 5 統合登録済みの明示再診を保護し、照合不一致のMerge結果は予約にしない
+PASS 6 古い未測定行が現在のID付き改善を妨げない。正規計画・測定を変更しない
+PASS 7 誤結合防止：内容不一致・別URL・同日違い・異なるDoctor・重複ID・未完了・効果表示中
+PASS 8 既存の再診予定が不明・履歴計画破損の場合は整理しない
+PASS 9 対象13件と同じ匿名化構成の日次処理：9件終了、3件再診、1件観察へ復帰
+9 RC49 focused tests passed
+=== tests/rc48_review_queue.js
+PASS 1 旧follow_upの42日予約を認識
+PASS 2 KEEP+WAIT+明示MONITORの旧予約を認識
+PASS 3 旧Writerの通常測定日と明示requiredを区別
+PASS 4 通常KEEP終結・日付だけ・キャンセル・不正日付は予約にしない
+PASS 5 13件の構成を匿名化再現：期限到来2、未来1、旧10
+PASS 6 旧3回測定済み・期限経過は記録を作らず終了、未到来は観察継続
+PASS 7 検証済み比較・重大損失を保護、軽微な変化なら終了、未完測定は継続
+PASS 8 管理対象外・緊急・不明な理由・未完了処置・不明予約・破損計画を保護
+PASS 9 ID/URL/履歴の不一致・旧サイクル・未完了を安全側へ
+PASS 10 旧Writer完了済みの通常日付は解除、真正の予約は維持
+PASS 11 履歴パッチは測定・診断を変更せず旧結果を保持。特別診断ロック解除
+PASS 12 今日の改善：明示の期限到来だけ表示、延期予約・旧データ不足だけでは表示しない
+PASS 13 予約の期日到達・未到来・90日保護と完了履歴のモニター残留対応
+PASS 14 日次実処理モック：1件完了・1件復元・2件再診維持、再実行で二重変更なし
+PASS 15 予約がある正規4週測定は数値を記録して観察を継続（予約なしは従来どおり完了）
+PASS 16 日次未完了整理で明示Writer予約のCase・Workflowを残す
+PASS 17 登録直後の未完了整理でも現在の明示予約を消さない
+17 total RC48 focused tests passed
+=== tests/rc47_merge_reference_protection.js
+PASS 1 実例の匿名化再現：RC46は5件を誤って対象・改善中、RC47は2件だけ
+PASS 2 旧5件入りの保存依頼でも明示された実対象だけ状態を変更
+PASS 3 依頼に明示ペアがある場合も混入した参照記事の書込を防ぐ
+PASS 4 文章からだけ推測した旧形式は依頼を維持、症例記事以外を更新しない
+PASS 5 不完全なmerge_targetは明示ペアとして扱わない
+PASS 6 ID・URL不一致、自己統合、存在しない記事は依頼を拒否
+PASS 7 URLのみの明示ペアでも記事管理で解決される
+PASS 8 既存merge_planを優先、連続統合の現在Stepのみ更新
+PASS 9 利用者が選択した2記事のWriter統合引継ぎも維持
+PASS 10 モニター中特別診断の既存保護を維持
+PASS 11 旧依頼の再開表示は明示ペアを優先（通常保存・要約保存）
+PASS 12 長文依頼の要約保存・ケース進捗を維持し、参照状態保護
+PASS 13 正常なaMerge結果から復元する完了対象は統合先・吸収記事のみ
+PASS 14 Doctor結果が壊れた旧案件でも既存の保存済み役割表示を失わない
+14 RC47 focused tests passed (GAS I/O mocked)
+=== tests/rc44_normal_cancel_restore.js
+PASS 1 実例相当：RC43で誤起動を取りやめた完了記事を完了へ復元
+PASS 2 期限経過なら未着手、開始前未着手なら過去の完了履歴があっても未着手
+PASS 3 改善履歴のない未着手記事の旧取りやめのみ復元
+PASS 4 未完了通常改善・活動中Doctor・再診・モニターを保護
+PASS 5 対象の誤照合・管理対象外・急落・理由違い・取消証跡なしは変更しない
+PASS 6 保存済み結果・高度な処置は禁止。Writer依頼済みでも未公開明示かつ記録なしなら復元
+PASS 7 特別診断の改善中エラーは現在状態、既存作業再開、取りやめ、再依頼を明記
+PASS 8 正常取消：実取消入口を通して完了復元・日付保持・二重取消耐性
+PASS 9 特別診断から旧取消状態を復元、正規の依頼へ進む（履歴は変更しない）
+PASS 10 日次整合で旧取りやめのみ復元、通常の履歴保護は維持
+PASS 11 競合ありの取消は履歴・記事状態に書き込まない
+PASS 12 改善ナビ初回に状態を保存、再開では上書きせず、取りやめUIの生成JS構文
+12 RC44 local mock tests passed
+=== tests/rc43_special_monitor.js
+PASS 1 確認は厳密なboolean、確認後のみ監視中に許可。旧履歴と予約は未変更
+PASS 2 再診・他処置・管理対象外・不整合の競合は引き続き拒否
+PASS 3 警告本文とチェックの表示、非モニターは隠す、JS構文
+PASS 4 実依頼契約：通常は測定ロック、特別診断は確認済みの場合だけ処置許可
+PASS 5 依頼の確定情報を保存し、未完了整理から保護
+PASS 6 Writer依頼を保存しても記事管理を改善中へ上書きしない
+PASS 7 未公開：COMPLETEDでも確認なしでは登録・測定切替しない
+PASS 8 公開確認済み：新履歴登録→推移確認→旧履歴終了、測定サイクルを変更
+PASS 9 公開準備完了JSON：実際の公開チェックが測定切替の唯一の条件
+PASS 10 修正不要：旧測定継続。再登録でも測定を作らない
+PASS 11 aDoctorのWAIT/KEEPは旧測定を終了・追加開始しない
+PASS 12 通常Writerの公開判定は変更しない
+PASS 13 WAITでaDoctorが明示した再診日は現行測定を変えず予約を保持
+PASS 14 日次未完了整理で特別診断と旧測定の明示予約だけを残す
+14 RC43 tests passed (GAS I/O mocked)
+=== tests/rc42_special_diagnosis.js
+PASS 1 デフォルト無効・通常HTMLに特別診断なし
+PASS 2 登録済み管理者のみ表示・大文字小文字正規化
+PASS 3 非管理者は画面も直接呼出も拒否
+PASS 4 メール不明・Session例外は拒否
+PASS 5 Starterと無効ライセンスは拒否
+PASS 6 空欄・長さ超過・非文字拒否
+PASS 7 日次中・排他不可・記事照合失敗
+PASS 8 管理対象外・モニター中・未完了通常改善拒否
+PASS 9 履歴不整合・再診予約・追加診断・既存Case拒否
+PASS 10 正しい管理者依頼は標準ルートへ・再クリック拒否
+PASS 11 意見を既存chief_complaintに記載し仮説と区別
+11 focused mock tests passed
+SBM_DOCTOR_REQUEST_SAVE_TIMING build_payload stage_ms=1 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING validate_payload stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING serialize_payload stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING remember_last_request stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING upsert_case stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING save_workflow stage_ms=0 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING show_copy_dialog stage_ms=0 total_ms=1
+PASS 12 実依頼生成・V2検証・保存経路（外部I/O模擬）
+RC41 daily Growth interval preserved
+PASS Code.gs syntax
+release audit passed
+PASS: RC51 candidate; live Apps Script UAT pending.

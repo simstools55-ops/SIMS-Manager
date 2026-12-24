@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC50",
+  "current_version": "9.9.0-RC51",
   "release_status": "UAT",
-  "notes": "RC50 UAT: correct the copy destination guidance for Doctor next-treatment routes. Live GAS UAT pending.",
-  "version": "9.9.0-RC50",
+  "notes": "RC51 UAT: forward explicit publication confirmation in integrated Doctor-Writer dialog; preserve measurement guard. Live GAS UAT pending.",
+  "version": "9.9.0-RC51",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC50",
-  "development_baseline": "9.9.0-RC49"
+  "starter_display_version": "9.9.0-RC51",
+  "development_baseline": "9.9.0-RC50"
 }

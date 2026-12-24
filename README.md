@@ -1,3 +1,7 @@
+# SIMS Manager v9.9.0-RC51 — 精密診断の公開完了確認修正（UAT候補）
+
+精密診断→aWriterの登録画面から実際の公開完了チェックをサーバーに渡す。RC50以前の機能を維持。詳細は RC51-WRITER-PUBLICATION-CONFIRMATION.md。正式配布前。
+
 # SIMS Manager v9.9.0-RC50 — 次工程のコピー先案内修正（UAT候補）
 
 aDoctor診断後の処置担当別に、コピー成功メッセージとボタン名を修正。RC49の機能を維持。詳細は RC50-DOCTOR-COPY-DESTINATION.md。正式配布前。

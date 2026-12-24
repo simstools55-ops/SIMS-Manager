@@ -1,0 +1,1 @@
+fix(sbm): forward publication confirmation from the Doctor-to-Writer dialog (v9.9.0-RC51)

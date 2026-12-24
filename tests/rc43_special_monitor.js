@@ -74,6 +74,11 @@ test('公開確認済み：新履歴登録→推移確認→旧履歴終了、�
  assert.deepEqual(calls.slice(0,3),['register','effect','supersede:H000010:SUPERSEDED']);
  assert.equal(values[hm['改善履歴ID']-1],'H000011');assert(meta.admin_special_monitor_finished);assert(calls.includes('purge'));
 });
+test('公開準備完了JSON：実際の公開チェックが測定切替の唯一の条件',()=>{
+ const ready={...writer,publication_result:{...writer.publication_result,status:'PUBLIC_OK_READY',published:false}};
+ reset();assert.throws(()=>c.sbmDoctorStoreWriterTreatmentResult_(ready,false),/公開/);assert.deepEqual(calls,[]);assert.equal(values[hm['改善履歴ID']-1],'H000010');
+ const out=c.sbmDoctorStoreWriterTreatmentResult_(ready,true);assert.equal(out.status,'モニター中');assert.deepEqual(calls.slice(0,3),['register','effect','supersede:H000010:SUPERSEDED']);assert.equal(values[hm['改善履歴ID']-1],'H000011');
+});
 test('修正不要：旧測定継続。再登録でも測定を作らない',()=>{
  reset();const w={...writer,treatment_status:'COMPLETED_NO_CHANGE_REQUIRED',publication_result:{status:'PUBLIC_OK',public_ok_changes:[]}};
  assert.match(c.sbmDoctorStoreWriterTreatmentResult_(w,false).status,/現行測定継続/);assert.equal(values[hm['改善履歴ID']-1],'H000010');assert.equal(values[hm['状態コード']-1],'SUPERSEDED_SPECIAL_DIAGNOSIS');
