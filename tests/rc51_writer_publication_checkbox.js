@@ -19,12 +19,12 @@ const browser=vm.createContext({console,document:{getElementById:get},google:{sc
 scripts.forEach(s=>vm.runInContext(s,browser));
 get('writerPublished').checked=false;
 browser.registerWriterResult();
-assert.deepEqual(args[0].slice(1),['CASE-TEST','A000001','https://example.test/',false]);
-assert.equal(storeCalls[0].flag,false);assert.equal(get('writerStatus').className,'status error');assert.equal(get('writerRegisterButton').disabled,false);
+assert.deepEqual(args[0].slice(1,5),['CASE-TEST','A000001','https://example.test/',false]);
+assert.match(args[0][5],/^[A-Za-z0-9_-]{12,100}$/);assert.equal(storeCalls[0].flag,false);assert.equal(get('writerStatus').className,'status error');assert.equal(get('writerRegisterButton').disabled,false);
 console.log('PASS unchecked: server receives false, publication guard rejects, retry enabled');
 get('writerPublished').checked=true;
 browser.registerWriterResult();
-assert.deepEqual(args[1].slice(1),['CASE-TEST','A000001','https://example.test/',true]);
+assert.deepEqual(args[1].slice(1,5),['CASE-TEST','A000001','https://example.test/',true]);
 assert.equal(storeCalls[1].flag,true);assert.equal(get('writerStatus').className,'status ok');
 assert.equal(JSON.parse(args[1][0]).publication_result.published,false);
 assert.equal(args[0][0],args[1][0]);
@@ -37,5 +37,5 @@ get('nextRequest').value=JSON.stringify({...request,case_id:'CASE-OTHER'});get('
 assert.equal(lastExpected,'CASE-OTHER');assert.equal(storeCalls.length,3);assert.match(get('writerStatus').textContent,/CaseIDが一致しません/);
 console.log('PASS wrong special-diagnosis case is rejected before storage');
 get('nextRequest').value='';get('writerPublished').checked=false;browser.registerWriterResult();
-assert.deepEqual(args[4].slice(1),['','','',false]);
+assert.deepEqual(args[4].slice(1,5),['','','',false]);
 console.log('PASS legacy blank referral still uses actual checkbox without invented identity');

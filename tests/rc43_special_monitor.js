@@ -74,6 +74,15 @@ test('公開確認済み：新履歴登録→推移確認→旧履歴終了、�
  assert.deepEqual(calls.slice(0,3),['register','effect','supersede:H000010:SUPERSEDED']);
  assert.equal(values[hm['改善履歴ID']-1],'H000011');assert(meta.admin_special_monitor_finished);assert(calls.includes('purge'));
 });
+test('RC53: 確定通知は新履歴・推移・旧履歴終了・Case保存とflushの後、整理の前だけ',()=>{
+ const prev=c.SpreadsheetApp;c.SpreadsheetApp={flush:()=>calls.push('flush')};
+ try{
+  reset();const out=c.sbmDoctorStoreWriterTreatmentResult_(writer,true,id=>{assert.equal(id,'H000011');assert.deepEqual(calls,['register','effect','supersede:H000010:SUPERSEDED','case','flush']);calls.push('receipt')});
+  assert.equal(out.status,'モニター中');assert(calls.indexOf('receipt')<calls.indexOf('purge'));
+  reset();const oldSync=c.sbmDoctorSyncSingleEffectRowAfterWriter_;
+  try{c.sbmDoctorSyncSingleEffectRowAfterWriter_=()=>({ok:false});assert.throws(()=>c.sbmDoctorStoreWriterTreatmentResult_(writer,true,()=>calls.push('receipt')),/反映確認/);assert(!calls.includes('receipt'));assert(!calls.includes('case'));}finally{c.sbmDoctorSyncSingleEffectRowAfterWriter_=oldSync;}
+ }finally{c.SpreadsheetApp=prev;}
+});
 test('公開準備完了JSON：実際の公開チェックが測定切替の唯一の条件',()=>{
  const ready={...writer,publication_result:{...writer.publication_result,status:'PUBLIC_OK_READY',published:false}};
  reset();assert.throws(()=>c.sbmDoctorStoreWriterTreatmentResult_(ready,false),/公開/);assert.deepEqual(calls,[]);assert.equal(values[hm['改善履歴ID']-1],'H000010');

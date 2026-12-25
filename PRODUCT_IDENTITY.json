@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC51",
+  "current_version": "9.9.0-RC53",
   "release_status": "UAT",
-  "notes": "RC51 UAT: forward explicit publication confirmation in integrated Doctor-Writer dialog; preserve measurement guard. Live GAS UAT pending.",
-  "version": "9.9.0-RC51",
+  "notes": "RC53 UAT: retain late integrated Writer callbacks and query a same-operation ephemeral receipt without resubmission. RC52 Home retained; live GAS UAT pending.",
+  "version": "9.9.0-RC53",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC51",
-  "development_baseline": "9.9.0-RC50"
+  "starter_display_version": "9.9.0-RC53",
+  "development_baseline": "9.9.0-RC52"
 }

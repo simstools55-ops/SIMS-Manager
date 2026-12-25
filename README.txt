@@ -1,3 +1,11 @@
+# SIMS Manager v9.9.0-RC53 — aWriter登録完了通知の修正（UAT候補）
+
+90秒を超える登録でも遅延応答を受理し、同一操作の完了状況を照会。未確定時の再送を防止。RC52のHomeと既存登録・測定機能を維持。詳細は RC53-WRITER-REGISTRATION-RECEIPT.md。正式配布前。
+
+# SIMS Manager v9.9.0-RC52 — Homeグラフの見直し（UAT候補）
+
+記事改善の状況を件数・割合付き横棒へ統合し、記事ランク構成を直近84暦日へ拡張。RC51の機能を維持。詳細は RC52-HOME-CHARTS.md。正式配布前。
+
 # SIMS Manager v9.9.0-RC51 — 精密診断の公開完了確認修正（UAT候補）
 
 精密診断→aWriterの登録画面から実際の公開完了チェックをサーバーに渡す。RC50以前の機能を維持。詳細は RC51-WRITER-PUBLICATION-CONFIRMATION.md。正式配布前。
