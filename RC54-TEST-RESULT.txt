@@ -1,0 +1,127 @@
+=== tests/rc54_legacy_observation_reservation.js
+PASS 1 実例匿名化：旧治療計画に明示日、引継ぎに28日、完了履歴の再診を認識
+PASS 2 日次再診の状態復元と今日の改善への表示、再実行で重複なし、予約と履歴は無変更
+PASS 3 真正の予約は特別診断で上書きせず、日次処理と再診の案内を明示
+PASS 4 普通のWriter測定日、日付だけ、日時不一致、診断識別違い、相反する意図は旧予約扱いしない
+PASS 5 他の履歴・管理対象外・進行中・急落は予約で上書きしない
+PASS 6 90日再評価で未着手に戻された旧観察のみ予約を復帰し、無関係な未着手は保護
+PASS 7 通常の旧Writer測定完了は引き続き解放、真正の予約とは区別
+7 RC54 focused tests passed (GAS I/O mocked)
+=== tests/rc45_completed_reservation.js
+PASS 1 実例相当：記事完了・処置完了・同一履歴COMPLETEDなら旧通常測定日をブロックに使わない
+PASS 2 診断予約を自動抹消しない：入力のケースと履歴は変更なし
+PASS 3 WAIT/MONITORの実予約・SPECIAL_MONITOR_KEEPは期限前後とも保護
+PASS 4 曖昧な予約意思・破損JSON・処置未完了は解除しない
+PASS 5 履歴なし・ID/URL不一致・重複・未完了・再診必要は保護
+PASS 6 新規診断・通常改善・緊急・モニターの既存ゲート維持
+PASS 7 予約エラーには日付と具体的な確認手順を含める
+PASS 8 特別診断入口から依頼生成へ進む：二重受付は拒否
+8 RC45 focused tests passed (GAS I/O mocked)
+=== tests/rc46_legacy_case_layout.js
+PASS 1 実データの旧列配置を匿名化して再現：RC46で特別診断可能、RC45では拒否
+PASS 2 Apps Script getValuesのDate型でも通る
+PASS 3 表示日時文字列の旧配置でも通る
+PASS 4 旧データ・記事・履歴に一切書き込まない
+PASS 5 誤照合・不明な列ずれ・不適切な時系列は保護
+PASS 6 本当の予約再診・未完了案件は維持
+PASS 7 通常配置の完了済み履歴を引き続き許可
+PASS 8 特別診断の実入口から通常の依頼生成に到達し、重複受付を拒否
+8 RC46 focused tests passed (GAS I/O mocked)
+=== tests/rc48_review_queue.js
+PASS 1 旧follow_upの42日予約を認識
+PASS 2 KEEP+WAIT+明示MONITORの旧予約を認識
+PASS 3 旧Writerの通常測定日と明示requiredを区別
+PASS 4 通常KEEP終結・日付だけ・キャンセル・不正日付は予約にしない
+PASS 5 13件の構成を匿名化再現：期限到来2、未来1、旧10
+PASS 6 旧3回測定済み・期限経過は記録を作らず終了、未到来は観察継続
+PASS 7 検証済み比較・重大損失を保護、軽微な変化なら終了、未完測定は継続
+PASS 8 管理対象外・緊急・不明な理由・未完了処置・不明予約・破損計画を保護
+PASS 9 ID/URL/履歴の不一致・旧サイクル・未完了を安全側へ
+PASS 10 旧Writer完了済みの通常日付は解除、真正の予約は維持
+PASS 11 履歴パッチは測定・診断を変更せず旧結果を保持。特別診断ロック解除
+PASS 12 今日の改善：明示の期限到来だけ表示、延期予約・旧データ不足だけでは表示しない
+PASS 13 予約の期日到達・未到来・90日保護と完了履歴のモニター残留対応
+PASS 14 日次実処理モック：1件完了・1件復元・2件再診維持、再実行で二重変更なし
+PASS 15 予約がある正規4週測定は数値を記録して観察を継続（予約なしは従来どおり完了）
+PASS 16 日次未完了整理で明示Writer予約のCase・Workflowを残す
+PASS 17 登録直後の未完了整理でも現在の明示予約を消さない
+17 total RC48 focused tests passed
+=== tests/rc49_legacy_history.js
+PASS 1 空欄の旧計画と破損JSONを区別
+PASS 2 IDのない旧2行：測定・旧判定は保持して古い下書きを終了、記録識別IDを付与
+PASS 3 履歴欠落の旧Doctorと同日完了Writerの一意なIDを復旧、予約でなければ終了
+PASS 4 旧Doctorの60日再診・明示予定日・Writer後42日再診を保護
+PASS 5 統合登録済みの明示再診を保護し、照合不一致のMerge結果は予約にしない
+PASS 6 古い未測定行が現在のID付き改善を妨げない。正規計画・測定を変更しない
+PASS 7 誤結合防止：内容不一致・別URL・同日違い・異なるDoctor・重複ID・未完了・効果表示中
+PASS 8 既存の再診予定が不明・履歴計画破損の場合は整理しない
+PASS 9 対象13件と同じ匿名化構成の日次処理：9件終了、3件再診、1件観察へ復帰
+9 RC49 focused tests passed
+=== tests/rc53_writer_registration_receipt.js
+PASS 1 正常応答は従来通り、公開確認と紹介状を保持、同じ操作IDを作成
+PASS 2 90秒を超えた直接応答を無視しない。処理中の再クリックと遅い照会応答を保護
+PASS 3 直接応答消失時、同一操作DONEの照会で登録完了に復帰、後から届くコールバックは二重描画しない
+PASS 4 COMMITTEDは測定登録済み・後処理中。誤って再登録を促さずDONEで完了
+PASS 5 通信エラーでも再送せず照会。未登録と確認できた明示エラーのみ再入力可能
+PASS 6 登録確定後の後処理エラーでは再登録禁止。直接結果でも照会結果でも同一
+PASS 7 12回の照会が不明なら再確認のみ許可、同じ操作を照会し新規登録はゼロ
+PASS 8 照会の無応答も20秒で解放、次回照会・遅延応答で状態を壊さない
+PASS 9 不正・空の操作ID・キャッシュなしはUNKNOWN、登録に影響しない
+PASS 10 実サーバー受信経路のRUNNING→COMMITTED→DONE、同一ユーザーの操作ID照会のみ、登録一回
+PASS 11 確定後エラーにも確定情報を付与、キャッシュ障害・旧5引数経路を妨げない
+11 RC53 focused tests passed (GAS / browser I/O mocked)
+=== tests/rc52_home_charts.js
+PASS 1 84暦日・境界を含む、旧日付と未来を除外、実履歴は不変
+PASS 2 並び順・同日重複・実日付のDate型・空欄/不正日付/部分行の除外
+PASS 3 84件以上・年越し・未取得日なし
+PASS 4 データなし・直近の取得なし・全値ゼロの実履歴
+PASS 5 旧版レイアウトから再構築：旧円グラフと凡例を除去、監視・メッセージ保持
+PASS 6 5状態の件数・割合・棒は全記事共通の最大値、配色は記事ランクと異なる
+PASS 7 0件時は棒を消し、0.0%で割り算エラーなし
+SBM_V963_RANK_NATIVE {"rows":84,"objectVerified":true,"visualVerified":false}
+SBM_V963_RANK_NATIVE {"rows":28,"objectVerified":true,"visualVerified":false}
+SBM_V963_RANK_NATIVE {"rows":0,"objectVerified":true,"visualVerified":false}
+PASS 8 記事ランク棒グラフ：右7列・最大84本・およそ週次目盛・色保持・重複なし・履歴なしで撤去
+SBM_V963_RANK_NATIVE {"rows":1,"objectVerified":true,"visualVerified":false}
+PASS 9 実Home更新経路：旧円グラフ撤去、補助データのみ書込、日次後の配置延期、状態カウント維持
+9 RC52 focused Home tests passed (GAS I/O mocked)
+=== tests/rc51_writer_publication_checkbox.js
+PASS generated dialog browser syntax
+PASS unchecked: server receives false, publication guard rejects, retry enabled
+PASS checked: actual server receiver gets true and unchanged PUBLIC_OK_READY JSON
+PASS follow-up: current referral identity is used
+PASS wrong special-diagnosis case is rejected before storage
+PASS legacy blank referral still uses actual checkbox without invented identity
+=== tests/rc44_normal_cancel_restore.js
+PASS 1 実例相当：RC43で誤起動を取りやめた完了記事を完了へ復元
+PASS 2 期限経過なら未着手、開始前未着手なら過去の完了履歴があっても未着手
+PASS 3 改善履歴のない未着手記事の旧取りやめのみ復元
+PASS 4 未完了通常改善・活動中Doctor・再診・モニターを保護
+PASS 5 対象の誤照合・管理対象外・急落・理由違い・取消証跡なしは変更しない
+PASS 6 保存済み結果・高度な処置は禁止。Writer依頼済みでも未公開明示かつ記録なしなら復元
+PASS 7 特別診断の改善中エラーは現在状態、既存作業再開、取りやめ、再依頼を明記
+PASS 8 正常取消：実取消入口を通して完了復元・日付保持・二重取消耐性
+PASS 9 特別診断から旧取消状態を復元、正規の依頼へ進む（履歴は変更しない）
+PASS 10 日次整合で旧取りやめのみ復元、通常の履歴保護は維持
+PASS 11 競合ありの取消は履歴・記事状態に書き込まない
+PASS 12 改善ナビ初回に状態を保存、再開では上書きせず、取りやめUIの生成JS構文
+12 RC44 local mock tests passed
+=== tests/rc43_special_monitor.js
+PASS 1 確認は厳密なboolean、確認後のみ監視中に許可。旧履歴と予約は未変更
+PASS 2 再診・他処置・管理対象外・不整合の競合は引き続き拒否
+PASS 3 警告本文とチェックの表示、非モニターは隠す、JS構文
+PASS 4 実依頼契約：通常は測定ロック、特別診断は確認済みの場合だけ処置許可
+PASS 5 依頼の確定情報を保存し、未完了整理から保護
+PASS 6 Writer依頼を保存しても記事管理を改善中へ上書きしない
+PASS 7 未公開：COMPLETEDでも確認なしでは登録・測定切替しない
+PASS 8 公開確認済み：新履歴登録→推移確認→旧履歴終了、測定サイクルを変更
+PASS 9 RC53: 確定通知は新履歴・推移・旧履歴終了・Case保存とflushの後、整理の前だけ
+PASS 10 公開準備完了JSON：実際の公開チェックが測定切替の唯一の条件
+PASS 11 修正不要：旧測定継続。再登録でも測定を作らない
+PASS 12 aDoctorのWAIT/KEEPは旧測定を終了・追加開始しない
+PASS 13 通常Writerの公開判定は変更しない
+PASS 14 WAITでaDoctorが明示した再診日は現行測定を変えず予約を保持
+PASS 15 日次未完了整理で特別診断と旧測定の明示予約だけを残す
+15 RC43 tests passed (GAS I/O mocked)
+PASS: Manager 9.9.0-RC54 / Shared 3.5.0
+PASS: Code.gs syntax check

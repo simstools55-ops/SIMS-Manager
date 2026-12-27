@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC53
- * Release summary: RC53 preserves delayed Writer registration callbacks and confirms the same operation without resubmitting.
+ * Current version: 9.9.0-RC54
+ * Release summary: RC54 restores explicit legacy observation reservations while preserving RC53 registration handling.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC53';
+const SBM_VERSION = '9.9.0-RC54';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -16029,6 +16029,11 @@ function sbmSpecialDiagnosisConflict_(article,historyRows,caseRows,normalEntries
     if(!latest||time>=stamp){latest=r;stamp=time;}
   });
   if(latest&&/^(MONITORING|SPECIAL_MONITOR_KEEP)$/.test(String(latest['状態コード']||'').trim())&&String(latest['再診予定日']||'').trim()&&!sbmSpecialDiagnosisMonitorState_(work)&&!sbmRc45OrdinaryTreatmentReviewFinished_(article,latest,historyRows)){
+    // RC54: distinguish a proven explicit reservation from an ambiguous old record.
+    var linked=(historyRows||[]).filter(function(h){return String(h['改善履歴ID']||'').trim()===String(latest['改善履歴ID']||'').trim()&&sbmRc48SameArticle_(article,h['ArticleID'],h['記事URL']);});
+    if(linked.length===1&&sbmRc48SameArticle_(article,latest['記事ID'],latest['記事URL'])&&sbmV972LinkedReviewDay_(linked[0],latest)){
+      return 'aDoctorが明示した予約再診があります（再診予定日：'+String(latest['再診予定日'])+'）。予定日到達後に日次処理を再実行し、「今日の改善」の再診処置、または「未完了の作業を再開」から既存の再診を実施してください。既存予約・測定記録は保持されます。完了後、必要に応じて特別診断を依頼してください。';
+    }
     return '予約再診があるか、旧案件の完了を確認できないため、特別診断を開始できません（再診予定日：'+String(latest['再診予定日'])+'）。「今日の改善」または「未完了の作業を再開」で既存の再診・処置を確認してください。完了済みで一覧にない場合は、記事状態・予約記録を手動変更せずSIMS運営に確認してください。';
   }
   if((normalEntries||[]).some(function(e){var m=e.meta||{};return same(m.article_id,m.article_url);} ))return '未完了の通常改善案件があります。記事の作業状態「'+work+'」にかかわらず、「未完了の作業を再開」から該当記事の作業を完了してください。改善ナビを誤って開いただけで未公開の場合は「取りやめる」を選び、記事詳細を開き直してください。';
@@ -32921,7 +32926,13 @@ function sbmV966ReviewEligible_(article,history,doctor,nowDay){
   article=article||{};history=history||{};doctor=doctor||{};
   var work=sbmNormalizeWorkState_(article['作業状態']||'');
   // Never override urgent, active or already-queued work.
-  if(work!=='✔️ 完了'&&!(work==='👀 モニター中'&&sbmMonitoringLifecycleFromHistory_(history)==='COMPLETED'))return false;
+  // RC54: recover the explicitly recycled legacy observation only when the old
+  // reservation itself is proven, not an arbitrary unstarted article.
+  var recycledOldObservation=false;
+  if(work==='未着手'&&String(article['作業理由']||'').trim()==='90日再評価'&&sbmMonitoringLifecycleFromHistory_(history)==='COMPLETED'){
+    try{recycledOldObservation=!!sbmRc54LegacyObservationReviewDay_(doctor,JSON.parse(String(doctor['Doctor結果JSON']||'')));}catch(ignoreRc54){}
+  }
+  if(work!=='✔️ 完了'&&!(work==='👀 モニター中'&&sbmMonitoringLifecycleFromHistory_(history)==='COMPLETED')&&!recycledOldObservation)return false;
   if(/管理対象外|削除済み|301統合済み|301リダイレクト済み|noindex/i.test(String(article['管理フラグ']||'')+' '+String(article['記事ステータス']||'')))return false;
   if(!String(history['改善履歴ID']||'').trim() ||
      String(history['改善履歴ID']||'').trim()!==String(doctor['改善履歴ID']||'').trim())return false;
@@ -32936,6 +32947,28 @@ function sbmRc48WriterCompleted_(doctor,parsed){
   var cid=String(doctor['CaseID']||'').trim(),aid=String(doctor['記事ID']||'').trim(),writer;
   try{writer=JSON.parse(String(doctor['Writer結果JSON']||''));}catch(e){return false;}
   return !!(cid&&aid&&parsed&&writer&&String(parsed.case_id||'')===cid&&String(parsed.article_id||'')===aid&&String(writer.case_id||'')===cid&&String(writer.article_id||'')===aid&&String(writer.treatment_status||'').toUpperCase()==='COMPLETED');
+}
+// RC54: older WAIT / MONITOR results put the explicit calendar date inside
+// treatment_plan instead of review_schedule, with the interval on the handoff.
+// Recognize only a matching, unambiguous observation reservation; a sheet date
+// or ordinary Writer measurement interval alone is still not a reservation.
+function sbmRc54LegacyObservationReviewDay_(doctor,parsed){
+  var cid=String(doctor['CaseID']||'').trim(),aid=String(doctor['記事ID']||'').trim(),url=sbmNormalizeUrl_(doctor['記事URL']||'');
+  if(!cid||!aid||!url||String(doctor['状態コード']||'').trim()!=='MONITORING'||
+     String(doctor['治療アクション']||'').trim()!=='MONITOR'||
+     String(parsed.case_id||'')!==cid||String(parsed.article_id||'')!==aid||sbmNormalizeUrl_(parsed.article_url||'')!==url||
+     String(doctor['Writer結果JSON']||'').trim()||String(doctor['Merge結果JSON']||'').trim())return '';
+  var t=parsed.treatment_plan||{},w=parsed.workflow_handoff||{},re=parsed.reexamination||{};
+  if(re.required===false||String(t.strategy||'').toUpperCase()!=='WAIT'||
+     String(w.next_action||'').toUpperCase()!=='MONITOR'||
+     String(t.referral_target||'').toUpperCase()!=='MONITOR'||
+     String(w.handoff_mode||'').toUpperCase()!=='RETURN_TO_SBM_FOR_MONITORING'||
+     String(w.post_improvement_decision||'').toUpperCase()!=='KEEP'||
+     String(t.action||'').trim()&&!/^(WAIT|MONITOR)$/i.test(String(t.action).trim())||
+     String(re.action||'').trim()&&!/^(WAIT|MONITOR)$/i.test(String(re.action).trim()))return '';
+  var day=sbmV966ReviewDay_(t.next_review_date),stored=sbmV966ReviewDay_(doctor['再診予定日']);
+  var days=Number(t.review_after_days),handoffDays=Number(w.review_after_days);
+  return day&&day===stored&&Number.isInteger(days)&&days>0&&days<=365&&days===handoffDays?day:'';
 }
 function sbmV967ExplicitReviewDay_(doctor){
   doctor=doctor||{};
@@ -32958,7 +32991,7 @@ function sbmV967ExplicitReviewDay_(doctor){
   if(explicit)return sbmV966ReviewDay_(explicit);
   // Explicit relative review interval only; never infer from a populated sheet date alone.
   var days=Number(rs.next_review_after_days||rs.review_after_days||re.review_after_days||fu.review_after_days||(parsed.next_review||{}).review_after_days||0);
-  return isFinite(days)&&days>0?sbmV966ReviewDay_(doctor['再診予定日']):'';
+  return isFinite(days)&&days>0?sbmV966ReviewDay_(doctor['再診予定日']):sbmRc54LegacyObservationReviewDay_(doctor,parsed);
 }
 function sbmV967ReviewIndex_(snapshot){
   var latestHistory={},latestCase={},specialIndex={};

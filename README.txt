@@ -1,3 +1,7 @@
+# SIMS Manager v9.9.0-RC54 — 旧aDoctor追加観察予約の復帰（UAT候補）
+
+旧WAIT/MONITOR形式の明示再診日を厳密に認識し、日次処理で正規の再診候補へ復帰。予約・測定・RC53までの機能を維持。詳細は RC54-LEGACY-OBSERVATION-RESERVATION.md。正式配布前。
+
 # SIMS Manager v9.9.0-RC53 — aWriter登録完了通知の修正（UAT候補）
 
 90秒を超える登録でも遅延応答を受理し、同一操作の完了状況を照会。未確定時の再送を防止。RC52のHomeと既存登録・測定機能を維持。詳細は RC53-WRITER-REGISTRATION-RECEIPT.md。正式配布前。
