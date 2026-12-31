@@ -1,3 +1,7 @@
+# SIMS Manager v9.9.0-RC55 — サイト品質監査（読取専用・試験）
+
+RC54を基準に、公開記事の静的HTML・構成傾向・内部リンク・サイト基盤リンク候補を手動確認する機能を追加。既存の日次処理・記事管理・改善履歴・予約・収益連携は変更しない。正式配布前のUAT候補。詳細は RC55-SITE-QUALITY-AUDIT.md。
+
 # SIMS Manager v9.9.0-RC54 — 旧aDoctor追加観察予約の復帰（UAT候補）
 
 旧WAIT/MONITOR形式の明示再診日を厳密に認識し、日次処理で正規の再診候補へ復帰。予約・測定・RC53までの機能を維持。詳細は RC54-LEGACY-OBSERVATION-RESERVATION.md。正式配布前。

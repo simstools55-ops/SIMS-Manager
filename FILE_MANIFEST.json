@@ -113,7 +113,7 @@
   },
   {
     "path": "CHANGELOG.md",
-    "sha256": "f569900f6c2336c725f35d1023c4e44bc6e06fdef157979b0e1ee2ddc06ca3e3"
+    "sha256": "45086322e11345238b4ce1bcc17e0d4203558d627ead8df84d40c4d52ed4f17c"
   },
   {
     "path": "CLEANUP_AUDIT_v9.3.0.md",
@@ -121,7 +121,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "bdf5e967da1386037620b9c357e67f79c571a45b352ae7730bf8653b1d3faded"
+    "sha256": "4026744045fc72b38a41a6046e586ed6efd94c3418ded2e6c17494ed168e26e3"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -234,6 +234,10 @@
   {
     "path": "GITHUB-COMMIT-v9.9.0-RC54.txt",
     "sha256": "bdf5e967da1386037620b9c357e67f79c571a45b352ae7730bf8653b1d3faded"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.9.0-RC55.txt",
+    "sha256": "4026744045fc72b38a41a6046e586ed6efd94c3418ded2e6c17494ed168e26e3"
   },
   {
     "path": "GITHUB-RELEASE-NOTES-v6.1.42.md",
@@ -1821,7 +1825,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "c9fa0f51e2d3e1f29311678c9125ac713f21e59f3e8cc8a028ef5ecbe15b8e6e"
+    "sha256": "61384d33018868d09eba94dedb09566f1e017493ecdb7c7669e121a29d6ec1f6"
   },
   {
     "path": "RC22-REVENUE-INTAKE.md",
@@ -2002,6 +2006,14 @@
   {
     "path": "RC54-TEST-RESULT.txt",
     "sha256": "b4f28e5a28ec7e8bbd6135f1cd40a988e46a2c0bf5b137e3be53b684ed359a7f"
+  },
+  {
+    "path": "RC55-SITE-QUALITY-AUDIT.md",
+    "sha256": "782484105fee5681ebd98be948cf432f60e05738754028f719e7ef404d4bedf4"
+  },
+  {
+    "path": "RC55-TEST-RESULT.txt",
+    "sha256": "10c9ce0a968380cb6f49088d455dc86a81cb0be8e0cd2511892732f492ced1cc"
   },
   {
     "path": "RC6-LIFECYCLE-NOTES.md",
@@ -2197,7 +2209,7 @@
   },
   {
     "path": "README-FIRST.md",
-    "sha256": "2e9e377f7f5fd43ce4d2916be4e07faad406e1127fe37d596bc9a4a8ffcd42fd"
+    "sha256": "83c047e38d5ed96cf028b7e0487a2c1b5de6a017226b62d26f598556c026902f"
   },
   {
     "path": "README-RC8.17.txt",
@@ -2333,11 +2345,11 @@
   },
   {
     "path": "README.md",
-    "sha256": "e8e601373d4e32f82b8ed11a353bcb2350ad498ee654008633941b49b54afc84"
+    "sha256": "43b526132fda21abc6fa231e1862fcdbbc40fdd84e77a968df62f46ee49c10a9"
   },
   {
     "path": "README.txt",
-    "sha256": "3021dc82e89579920af36f358e4cb6d03876e43d8c265c1389eaa4e2e4a2d073"
+    "sha256": "ffb2a256157e5d5e7e772fbb6cae9fc9509e6e99722fdbad753321ba08334668"
   },
   {
     "path": "REGRESSION_v9.6.1.md",
@@ -6096,6 +6108,10 @@
     "sha256": "73c5dcacf8a4c472fcf9b8492e816b9a25d122a37d47748d5d4b66b61ab43362"
   },
   {
+    "path": "RELEASE_NOTES_v9.9.0-RC55.md",
+    "sha256": "782484105fee5681ebd98be948cf432f60e05738754028f719e7ef404d4bedf4"
+  },
+  {
     "path": "RELEASE_STATUS_v9.6.3.md",
     "sha256": "0e81b9a34c60a3705687b58907de243c125fb8c1aa2f4f68ce3425201212b3f0"
   },
@@ -6341,7 +6357,7 @@
   },
   {
     "path": "VERSION",
-    "sha256": "71f10aec45624140f543e5766bd71f5543d818c6caec2adf59005b720550b780"
+    "sha256": "0cd117cc1732d340180fae6329ad61ba7390becb531beaaba25aeec7c99353bd"
   },
   {
     "path": "VERSION-AUDIT-v5.10.1.md",
@@ -6769,11 +6785,11 @@
   },
   {
     "path": "VERSION_POLICY.md",
-    "sha256": "98392653f056aa710ba64f569d5f363bde05c216911989e56418ef882bb038cc"
+    "sha256": "b25715b73892e8b74ef3b57d4b4961eac996c24fef2fdf2ce7dda35bb2baf303"
   },
   {
     "path": "apps-script/Code.gs",
-    "sha256": "a2d743687750b2c0168c252c2c0d2c1b8914b84dbfc0dbfea07e4866cdb13e6f"
+    "sha256": "5bdf4dafcc64a1027fb4218754b519b98900b633288cb002e0c04f7e80c62ef3"
   },
   {
     "path": "apps-script/appsscript.json",
@@ -7033,7 +7049,7 @@
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "52e44944a23be56c3391e18cbb0bb98079c8a22779995679c0fb06a996d1a86a"
+    "sha256": "6e9d08ca46343d020df5c43286e229c6e8600b4376fa2fcd6e02584da4f1074e"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
@@ -11070,6 +11086,10 @@
   {
     "path": "tests/rc54_legacy_observation_reservation.js",
     "sha256": "40ad9d9949ca01613cc52154bd236be2b462de851d0561935ff87bde622f0a0d"
+  },
+  {
+    "path": "tests/rc55_site_quality_audit.js",
+    "sha256": "2f1fe7918828c3deded04194d9e3bddd0dc67d68d139c52d09897aea4c8e6deb"
   },
   {
     "path": "tests/release/test_release_candidate_integrity.py",
