@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC56
- * Release summary: RC56 extends read-only site quality audit with bounded foundation checks and review candidates.
+ * Current version: 9.9.0-RC57
+ * Release summary: RC57 restricts site quality audit to the existing SIMS special-diagnosis operator authorization.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC56';
+const SBM_VERSION = '9.9.0-RC57';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -17789,7 +17789,8 @@ function sbmBuildGroupedTopMenus_(ui) {
   daily.addToUi();
   var health = ui.createMenu('サイト健康診断');
   health.addSubMenu(sub(groups[4], 'サイトの健康診断', function(item){return item.id === 'sbmDoctorRunHealthCheck' || item.id === 'sbmDoctorOpenHealthReport';}));
-  health.addItem('サイト品質監査（試験・読取専用）','sbmSiteQualityAuditOpen');
+  var auditItem = groups[4].items.find(function(item){return item.id === 'sbmSiteQualityAuditOpen';});
+  if (auditItem) health.addItem(auditItem.label,auditItem.id);
   if (isFullEdition) {
     var precisionMenu = sub(groups[4], '記事の精密診断', function(item){return item.id !== 'sbmDoctorRunHealthCheck' && item.id !== 'sbmDoctorOpenHealthReport' && item.id !== 'sbmSiteQualityAuditOpen';});
     // 旧Case保守メニューは通常利用者には非表示。関数本体は互換性のため保持する。
@@ -31288,10 +31289,11 @@ function sbmDoctorOpenMultiWriterHandoffDialog(){
 /* v9.3.20: Sidebar pilot. Original top menus remain available during migration. */
 function sbmSidebarMenuGroups_() {
   var isFull = sbmHasFullCapability_();
-  var groups = [{"title": "今日の改善", "items": [{"label": "HOME画面を更新", "id": "sbmRefreshHomeManual", "full": false}, {"label": "日次処理を実行", "id": "sbmRunDailyUpdateManual", "full": false}, {"label": "今日の改善を開く", "id": "sbmOpenTodayImprovement", "full": false}, {"label": "選択記事の改善内容を見る", "id": "sbmOpenSelectedImprovementNavi", "full": false}, {"label": "未完了の作業を再開", "id": "sbmResumeUnfinishedWorkflow", "full": true}]}, {"title": "改善の推移・履歴", "items": [{"label": "改善の推移を開く", "id": "sbmOpenImprovementStatus", "full": false}, {"label": "記事改善の効果", "id": "sbmShowSelectedEffectDetail", "full": false}, {"label": "改善履歴を開く", "id": "sbmOpenImprovementHistory", "full": false}, {"label": "改善履歴の詳細", "id": "sbmOpenSelectedHistoryDetail", "full": false}, {"label": "全改善履歴", "id": "sbmOpenSelectedHistoryArticleAll", "full": false}]}, {"title": "新記事の作成・登録", "items": [{"label": "新記事キーワードの参入余地を確認", "id": "sbmOpenSerpEntryCheckDialog", "full": false}, {"label": "新記事を作成", "id": "sbmOpenNewArticleCreation", "full": true}, {"label": "aCreatorで作成した新記事を登録", "id": "sbmOpenCreatorPublicationRegisterDialog", "full": true}]}, {"title": "記事管理", "items": [{"label": "記事一覧を開く", "id": "sbmOpenAllBlogArticles", "full": false}, {"label": "インデックス状況を確認すべき記事", "id": "sbmOpenNeedsReviewArticles", "full": true}, {"label": "インデックス未登録記事を改善", "id": "sbmOpenIndexReviewArticles", "full": true}, {"label": "記事の詳細", "id": "sbmOpenSelectedArticleDbDetail", "full": false}, {"label": "記事の改善履歴", "id": "sbmOpenSelectedArticleHistory", "full": false}, {"label": "記事を管理対象から除外", "id": "sbmOpenSelectedArticleManagementDialog", "full": false}, {"label": "記載サービス・広告の変更・更新", "id": "sbmOpenSelectedInfoUpdate", "full": true}]}, {"title": "サイトの健康診断・記事の精密診断", "items": [{"label": "サイト健康診断を実施", "id": "sbmDoctorRunHealthCheck", "full": false}, {"label": "サイト健康診断結果を開く", "id": "sbmDoctorOpenHealthReport", "full": false}, {"label": "サイト品質監査（試験・読取専用）", "id": "sbmSiteQualityAuditOpen", "full": false}, {"label": "精密診断候補一覧", "id": "sbmDoctorOpenDetailedCandidates", "full": true}, {"label": "記事の精密診断実施", "id": "sbmDoctorOpenCandidateProgressDialog", "full": true}, {"label": "未完了の精密診断再開", "id": "sbmDoctorResumePrecisionDiagnosisFromMenu", "full": true}]}, {"title": "サイト戦略管理", "items": [{"label": "S3連携の状態を確認", "id": "sbmS3ShowIntegrationStatus", "full": false}, {"label": "S3連携の試験設定（ON／OFF）", "id": "sbmS3UatSettingsDialog", "full": false}, {"label": "S3提案を照合（読み取り専用・試験）", "id": "sbmS3IntakeDialog", "full": false}]}, {"title": "設定・メンテナンス", "items": [{"label": "記事管理データベースの更新", "id": "sbmOpenArticleInfoUpdate", "full": false}, {"label": "ライセンス状態を確認", "id": "sbmLicenseRc4StatusDialog", "full": false}, {"label": "ライセンス認証", "id": "sbmLicenseActivate", "full": false}, {"label": "ライセンスの有効性を確認", "id": "sbmLicenseRevalidate", "full": false}, {"label": "バックアップ一覧・復元", "id": "sbmBackupRestoreInteractive", "full": false}, {"label": "初回セットアップ", "id": "sbmStartInitialSetup", "full": false}, {"label": "サイト設定", "id": "sbmOpenBlogInfoChange", "full": false}, {"label": "データ整合性を点検・修復", "id": "sbmAuditAndRepairWorkflowIntegrity", "full": true}, {"label": "シートの作成・修復", "id": "sbmOpenSheetRepairDialogV9372", "full": false}, {"label": "Personal Knowledgeを点検", "id": "sbmPersonalKnowledgeCheckAndInitializeMenu", "full": true}, {"label": "SIMS Managerについて", "id": "sbmShowVersionInfo", "full": false}]}];
+  var siteQualityAdmin = sbmSiteQualityAuditAdminAllowed_();
+  var groups = [{"title": "今日の改善", "items": [{"label": "HOME画面を更新", "id": "sbmRefreshHomeManual", "full": false}, {"label": "日次処理を実行", "id": "sbmRunDailyUpdateManual", "full": false}, {"label": "今日の改善を開く", "id": "sbmOpenTodayImprovement", "full": false}, {"label": "選択記事の改善内容を見る", "id": "sbmOpenSelectedImprovementNavi", "full": false}, {"label": "未完了の作業を再開", "id": "sbmResumeUnfinishedWorkflow", "full": true}]}, {"title": "改善の推移・履歴", "items": [{"label": "改善の推移を開く", "id": "sbmOpenImprovementStatus", "full": false}, {"label": "記事改善の効果", "id": "sbmShowSelectedEffectDetail", "full": false}, {"label": "改善履歴を開く", "id": "sbmOpenImprovementHistory", "full": false}, {"label": "改善履歴の詳細", "id": "sbmOpenSelectedHistoryDetail", "full": false}, {"label": "全改善履歴", "id": "sbmOpenSelectedHistoryArticleAll", "full": false}]}, {"title": "新記事の作成・登録", "items": [{"label": "新記事キーワードの参入余地を確認", "id": "sbmOpenSerpEntryCheckDialog", "full": false}, {"label": "新記事を作成", "id": "sbmOpenNewArticleCreation", "full": true}, {"label": "aCreatorで作成した新記事を登録", "id": "sbmOpenCreatorPublicationRegisterDialog", "full": true}]}, {"title": "記事管理", "items": [{"label": "記事一覧を開く", "id": "sbmOpenAllBlogArticles", "full": false}, {"label": "インデックス状況を確認すべき記事", "id": "sbmOpenNeedsReviewArticles", "full": true}, {"label": "インデックス未登録記事を改善", "id": "sbmOpenIndexReviewArticles", "full": true}, {"label": "記事の詳細", "id": "sbmOpenSelectedArticleDbDetail", "full": false}, {"label": "記事の改善履歴", "id": "sbmOpenSelectedArticleHistory", "full": false}, {"label": "記事を管理対象から除外", "id": "sbmOpenSelectedArticleManagementDialog", "full": false}, {"label": "記載サービス・広告の変更・更新", "id": "sbmOpenSelectedInfoUpdate", "full": true}]}, {"title": "サイトの健康診断・記事の精密診断", "items": [{"label": "サイト健康診断を実施", "id": "sbmDoctorRunHealthCheck", "full": false}, {"label": "サイト健康診断結果を開く", "id": "sbmDoctorOpenHealthReport", "full": false}, {"label": "サイト品質監査（管理者専用・読取専用）", "id": "sbmSiteQualityAuditOpen", "full": true, "siteQualityAdmin": true}, {"label": "精密診断候補一覧", "id": "sbmDoctorOpenDetailedCandidates", "full": true}, {"label": "記事の精密診断実施", "id": "sbmDoctorOpenCandidateProgressDialog", "full": true}, {"label": "未完了の精密診断再開", "id": "sbmDoctorResumePrecisionDiagnosisFromMenu", "full": true}]}, {"title": "サイト戦略管理", "items": [{"label": "S3連携の状態を確認", "id": "sbmS3ShowIntegrationStatus", "full": false}, {"label": "S3連携の試験設定（ON／OFF）", "id": "sbmS3UatSettingsDialog", "full": false}, {"label": "S3提案を照合（読み取り専用・試験）", "id": "sbmS3IntakeDialog", "full": false}]}, {"title": "設定・メンテナンス", "items": [{"label": "記事管理データベースの更新", "id": "sbmOpenArticleInfoUpdate", "full": false}, {"label": "ライセンス状態を確認", "id": "sbmLicenseRc4StatusDialog", "full": false}, {"label": "ライセンス認証", "id": "sbmLicenseActivate", "full": false}, {"label": "ライセンスの有効性を確認", "id": "sbmLicenseRevalidate", "full": false}, {"label": "バックアップ一覧・復元", "id": "sbmBackupRestoreInteractive", "full": false}, {"label": "初回セットアップ", "id": "sbmStartInitialSetup", "full": false}, {"label": "サイト設定", "id": "sbmOpenBlogInfoChange", "full": false}, {"label": "データ整合性を点検・修復", "id": "sbmAuditAndRepairWorkflowIntegrity", "full": true}, {"label": "シートの作成・修復", "id": "sbmOpenSheetRepairDialogV9372", "full": false}, {"label": "Personal Knowledgeを点検", "id": "sbmPersonalKnowledgeCheckAndInitializeMenu", "full": true}, {"label": "SIMS Managerについて", "id": "sbmShowVersionInfo", "full": false}]}];
   groups.push({title:"収益ナビ連携（試験）",items:[{label:"収益改善提案を取り込む",id:"sbmRevenueImportDialog",full:true},{label:"広告改善提案を照合（読取専用）",id:"sbmAffiliateIntakeDialog",full:false},{label:"架空案件の連接試験",id:"sbmAffiliateRehearsalDialog",full:true},{label:"読者行動改善候補を照合（読取専用）",id:"sbmAdSenseIntakeDialog",full:true},{label:"読者行動の改善参考情報を作成（試験）",id:"sbmAdSenseEvidenceDialog",full:true},{label:"読者行動参考情報を保存（試験）",id:"sbmAdSenseReferenceSaveDialog",full:true}]});
   return groups.filter(function(group){return group.title!=='サイト戦略管理'||sbmHasS3Capability_();}).map(function(group) {
-    return {title:group.title,items:group.items.filter(function(item){return isFull || !item.full;}).map(function(item){return {label:item.label,id:item.id};})};
+    return {title:group.title,items:group.items.filter(function(item){return (isFull || !item.full) && (!item.siteQualityAdmin || siteQualityAdmin);}).map(function(item){return {label:item.label,id:item.id};})};
   });
 }
 function sbmSidebarGetMenuGroups() {
@@ -34496,14 +34498,22 @@ function sbmWorkStatusAfterStateChange_(){
 /* ========================================================================== *
  * RC55: Site Quality Audit (read-only, manually started, UAT).
  * RC56: bounded foundation reachability and review candidates.
+ * RC57: operator-only, shares the existing special-diagnosis authorization.
  * No workflow writes, caches, triggers, registrations, or external link fetches.
  * ========================================================================== */
 const SBM_SITE_QUALITY_AUDIT_LIMITS = Object.freeze({inventory:5000,scan:1000,batch:2,htmlChars:1500000,tokens:35000,ids:3500,links:350,findings:350,foundationFetches:4});
 
+// Same configured operator allowlist, active user and Full/S3 requirement as RC42 special diagnosis.
+function sbmSiteQualityAuditAdminAllowed_(){
+  return sbmSpecialDiagnosisAllowed_();
+}
 function sbmSiteQualityAuditGuard_(){
+  // Authorize every public RPC before reading inventory or making HTTP requests.
+  // Menu hiding alone is not an authorization boundary.
+  if(!sbmSiteQualityAuditAdminAllowed_())throw new Error('この操作は利用できません。サイト品質監査はSIMS管理者専用です。');
   // Do not call the existing license or daily recovery entry points: they may write.
   const state=sbmLicenseRc4State_();
-  if(!state || state.status!=='ACTIVE' || !sbmKnownEdition_(state.edition) || !(state.ageMs>=0 && state.ageMs<=SBM_LICENSE_CACHE_HOURS_RC4*3600000)){
+  if(!state || state.status!=='ACTIVE' || !['FULL','S3'].includes(state.edition) || !(state.ageMs>=0 && state.ageMs<=SBM_LICENSE_CACHE_HOURS_RC4*3600000)){
     throw new Error('有効なライセンス確認結果（24時間以内）が必要です。「設定・メンテナンス」からライセンスの有効性を確認してください。監査はまだ開始していません。');
   }
   const settings=sbmGetSettingsMap_();
@@ -35117,7 +35127,7 @@ function sbmSiteQualityAuditAggregate_(inventory,selected,results,home){
   step('SAME_STRUCTURE_REVIEW','同一見出し構成の確認候補',groups(shapes).length,'同一構造は不良ではない。記事固有の判断基準・具体例・読者価値を確認する。','組');
   step('SIMILAR_STRUCTURE_REVIEW','類似見出し構成の確認候補',nearPairCount,'同じ記事が複数ペアに入る。すべてのペアを修正する必要はなく、類似傾向を代表記事から確認する。','ペア');
   step('EXACT_TEXT_OR_TITLE_REVIEW','同一本文・見出し列・タイトルの確認候補',groups(bodies).length+groups(headings).length+groups(titles).length,'重複や役割を本文で確認する。一致グループ数の合計（重なる場合あり）。','組');
-  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.1.0',release:'9.9.0-RC56',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
+  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.1.0',release:'9.9.0-RC57',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
     inventoryReadAt:inventory.checkedAt,finishedAt:new Date().toISOString(),
     coverage:{inventory:items.length,ready:inventory.ready,selected:selectedIds.size,checked:checked.length,failed:results.length-checked.length,
       pending:countStatus('PENDING'),notSelected:countStatus('NOT_SELECTED'),excluded:countStatus('EXCLUDED'),inventoryNotChecked:items.filter(x=>x.status==='NOT_CHECKED').length,
@@ -35325,7 +35335,7 @@ function sbmSiteQualityAuditDialogHtml_(){
   details{border:1px solid #dadce0;border-radius:7px;margin:9px 0;padding:9px 12px}summary{font-weight:600;cursor:pointer}.scroll{max-height:290px;overflow:auto;border:1px solid #dadce0}
   table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#f5f7fa;position:sticky;top:0}.small{font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
   .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}[hidden]{display:none!important}
-  </style></head><body><h1>サイト品質監査 <span class="small muted">（試験）</span></h1><p class="muted">登録記事の公開HTMLとサイト基盤の応答から確認材料を表示します。記事・改善履歴は変更しません。</p>
+  </style></head><body><h1>サイト品質監査 <span class="small muted">（管理者専用・試験）</span></h1><p class="muted">登録記事の公開HTMLとサイト基盤の応答から確認材料を表示します。記事・改善履歴は変更しません。</p>
   <div class="note" id="inventory">対象確認中</div>
   <div class="row"><label>開始位置 <input id="from" type="number" min="1" value="1"></label><label>取得範囲 <select id="count"><option value="10">10記事（動作確認）</option><option value="50">50記事</option><option value="ALL">残り全記事（最大1000）</option></select></label>
   <button id="start" class="primary" disabled>監査を開始</button><button id="stop" disabled>中止</button><button id="resume" disabled>続きから再開</button><button id="reload">対象を再読込</button></div>
@@ -35350,5 +35360,5 @@ function sbmSiteQualityAuditDialogHtml_(){
 }
 function sbmSiteQualityAuditOpen(){
   try{sbmSiteQualityAuditGuard_();}catch(e){sbmAlert_('サイト品質監査を開始できません',String(e&&e.message||e));return;}
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(sbmSiteQualityAuditDialogHtml_()).setWidth(940).setHeight(760),'サイト品質監査（試験・読取専用）');
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(sbmSiteQualityAuditDialogHtml_()).setWidth(940).setHeight(760),'サイト品質監査（管理者専用・読取専用）');
 }

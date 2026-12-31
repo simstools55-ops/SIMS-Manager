@@ -5,9 +5,10 @@ const plain=x=>JSON.parse(JSON.stringify(x));
 const site='https://example.com/';
 const row=(id,url,flags={})=>({ArticleID:id,'記事URL':url,'記事タイトル':id,'管理フラグ':'管理中','記事ステータス':'検索露出待ち','作業状態':'👀 モニター中',rowNumber:2,...flags});
 const settings={BlogUrl:site,DailyUpdateRunning:'NO'};
-let rows=[row('A1',site+'a1'),row('A2',site+'a2')], calls=[], writes=0, dailyFlag=null, license={status:'ACTIVE',edition:'STARTER',ageMs:1};
+let rows=[row('A1',site+'a1'),row('A2',site+'a2')], calls=[], writes=0, dailyFlag=null, license={status:'ACTIVE',edition:'FULL',ageMs:1};
 c.sbmLicenseRc4State_=()=>license;c.sbmGetSettingsMap_=()=>settings;c.sbmSiteQualityAuditReadRows_=()=>rows;
-c.PropertiesService={getDocumentProperties:()=>({getProperty:k=>k==='DailyUpdateRunning'?dailyFlag:null,setProperty(){writes++;throw Error('write forbidden')},setProperties(){writes++;throw Error('write forbidden')}}),getScriptProperties:()=>({getProperty:()=>null})};
+c.PropertiesService={getDocumentProperties:()=>({getProperty:k=>k==='DailyUpdateRunning'?dailyFlag:k==='SIMS_LICENSE_EDITION'?license.edition:null,setProperty(){writes++;throw Error('write forbidden')},setProperties(){writes++;throw Error('write forbidden')}}),getScriptProperties:()=>({getProperty:k=>k==='SBM_SPECIAL_DIAGNOSIS_ADMIN_EMAILS'?'operator@example.com':null})};
+c.Session={getActiveUser:()=>({getEmail:()=> 'operator@example.com'})};
 const deny=()=>{writes++;throw Error('workflow write forbidden')};
 for(const k of ['sbmPersistDailyRuntime_','sbmSetSetting_','sbmAppendObject_','sbmSetArticleWorkStateByIdentity_','sbmLicenseRc4Check_','sbmRegisterCreatorPublicationResponse','sbmDoctorRunHealthCheck'])c[k]=deny;
 const head='<html><head></head><body>',tail='</body></html>';
@@ -97,8 +98,8 @@ test('同一構成・本文・タイトルは候補組、未観測を孤立断�
  assert.equal(r.metrics.noObservedArticleEdges,2);assert.equal(r.coverage.liveSiteInventoryComplete,'UNKNOWN');
 });
 test('ライセンス不明・期限切れ・日次実行中は読み取り検査開始も拒否、修復しない',()=>{
- license={status:'ACTIVE',edition:'STARTER',ageMs:25*3600000};assert.throws(()=>c.sbmSiteQualityAuditInventory(),/ライセンス/);
- license={status:'ACTIVE',edition:'STARTER',ageMs:0};dailyFlag='YES';assert.throws(()=>c.sbmSiteQualityAuditInventory(),/日次処理/);
+ license={status:'ACTIVE',edition:'FULL',ageMs:25*3600000};assert.throws(()=>c.sbmSiteQualityAuditInventory(),/ライセンス/);
+ license={status:'ACTIVE',edition:'FULL',ageMs:0};dailyFlag='YES';assert.throws(()=>c.sbmSiteQualityAuditInventory(),/日次処理/);
  dailyFlag=null;assert.equal(writes,0);assert.equal(c.sbmSiteQualityAuditInventory().ready,2);
 });
 test('取得リクエスト改変・超過・重複・記事管理変更はfetch前に拒否',()=>{
@@ -134,14 +135,14 @@ test('サイズ上限・ID長上限で未確認範囲を明示',()=>{
  const r=analyze(wrap('<p id="'+('x'.repeat(513))+'">hi</p><a href="#unknown">link</a>'));
  assert.equal(r.idsComplete,false);assert.equal(issue(r,'FRAGMENT_NOT_CHECKED').length,1);
 });
-test('全Editionトップメニュー・操作パネル同じ1件の監査導線、精密診断の制限維持',()=>{
+test('RC57互換：管理者Full/S3のみメニュー表示、精密診断の制限維持',()=>{
  let edition='STARTER';c.sbmEffectiveEdition_=()=>edition;c.sbmHasS3Capability_=()=>edition==='S3';
  for(const e of ['STARTER','FULL','S3']){
   edition=e;const roots=[],ui={createMenu(name){return{name,items:[],addItem(label,id){this.items.push({label,id});return this;},addSubMenu(m){this.items.push(m);return this;},addSeparator(){return this;},addToUi(){roots.push(this);return this;}}}};
   c.sbmBuildGroupedTopMenus_(ui);const groups=plain(c.sbmSidebarMenuGroups_());
   const flat=m=>m.items.flatMap(x=>x.items?flat(x):[x.id]);
-  assert.equal(roots.flatMap(flat).filter(x=>x==='sbmSiteQualityAuditOpen').length,1);
-  assert.equal(groups.flatMap(g=>g.items).filter(x=>x.id==='sbmSiteQualityAuditOpen').length,1);
+  assert.equal(roots.flatMap(flat).filter(x=>x==='sbmSiteQualityAuditOpen').length,e==='STARTER'?0:1);
+  assert.equal(groups.flatMap(g=>g.items).filter(x=>x.id==='sbmSiteQualityAuditOpen').length,e==='STARTER'?0:1);
   assert.equal(roots.flatMap(flat).includes('sbmDoctorOpenCandidateProgressDialog'),e!=='STARTER');
  }
  const old=c.sbmSiteQualityAuditOpen;let opened=0;c.sbmSiteQualityAuditOpen=()=>opened++;c.sbmSidebarRunAction('sbmSiteQualityAuditOpen');assert.equal(opened,1);c.sbmSiteQualityAuditOpen=old;

@@ -1,1 +1,1 @@
-feat(sbm): extend read-only site quality audit review and foundation checks (v9.9.0-RC56)
+fix(sbm): restrict site quality audit to SIMS administrators (v9.9.0-RC57)
