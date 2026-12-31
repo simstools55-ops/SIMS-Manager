@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC55",
+  "current_version": "9.9.0-RC56",
   "release_status": "UAT",
-  "notes": "RC55 UAT: manual, isolated, read-only static site quality audit of registered public articles. RC54 workflows and license behavior maintained. Live GAS UAT pending.",
-  "version": "9.9.0-RC55",
+  "notes": "RC56 UAT: audit extension only; heading-pattern review, no-observed-link and title-metadata lists, bounded foundation HTTP responses, manual review plan. RC55 live 24-article scan/export verified by user; RC56 live UAT pending. All licensed editions.",
+  "version": "9.9.0-RC56",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC55",
-  "development_baseline": "9.9.0-RC54"
+  "starter_display_version": "9.9.0-RC56",
+  "development_baseline": "9.9.0-RC55"
 }

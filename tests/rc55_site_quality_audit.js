@@ -124,10 +124,10 @@ test('429/503/通信失敗で後続取得停止。404・403・非HTMLは未確�
   assert(!r.stop);assert.equal(r.results[0].status,'NOT_CHECKED');assert.equal(r.results[1].status,'CHECKED');
  }
 });
-test('ホーム基盤リンク候補のみ、リンク先にはアクセスしない',()=>{
- mockFetch({[site]:{html:head+'<nav><a href="/contact">お問い合わせ</a><a href="/privacy">プライバシーポリシー</a><a href="https://outside.com/about">運営者</a></nav>'+tail}});
+test('ホーム基盤リンク候補：RC56互換、安全な固定ページのみ取得',()=>{
+ mockFetch({[site]:{html:head+'<nav><a href="/contact">お問い合わせ</a><a href="/privacy">プライバシーポリシー</a><a href="https://outside.com/about">運営者</a></nav>'+tail},[site+'contact']:{},[site+'privacy']:{}});
  const inv=c.sbmSiteQualityAuditInventory(),r=plain(c.sbmSiteQualityAuditHome(inv.token));
- assert.equal(r.status,'STATIC_LINK_CANDIDATES');assert.equal(r.candidates.contact.length,1);assert.equal(r.candidates.privacy.length,1);assert.equal(r.candidates.operator.length,0);assert.deepEqual(calls.map(x=>x.url),[site]);assert.equal(writes,0);
+ assert.equal(r.status,'STATIC_LINK_CANDIDATES');assert.equal(r.candidates.contact.length,1);assert.equal(r.candidates.privacy.length,1);assert.equal(r.candidates.operator.length,0);assert.deepEqual(calls.map(x=>x.url),[site,site+'contact',site+'privacy']);assert.equal(r.candidates.contact[0].reachability.status,'HTML_200_OBSERVED');assert.equal(writes,0);
 });
 test('サイズ上限・ID長上限で未確認範囲を明示',()=>{
  assert.equal(analyze(wrap('x'.repeat(1500001))).status,'NOT_CHECKED');

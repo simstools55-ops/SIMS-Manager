@@ -58,6 +58,7 @@ GITHUB-COMMIT-v9.9.0-RC52.txt
 GITHUB-COMMIT-v9.9.0-RC53.txt
 GITHUB-COMMIT-v9.9.0-RC54.txt
 GITHUB-COMMIT-v9.9.0-RC55.txt
+GITHUB-COMMIT-v9.9.0-RC56.txt
 GITHUB-RELEASE-NOTES-v6.1.42.md
 GITHUB-RELEASE-NOTES-v6.1.43.md
 GITHUB-RELEASE-NOTES-v6.2.0.md
@@ -502,6 +503,8 @@ RC54-LEGACY-OBSERVATION-RESERVATION.md
 RC54-TEST-RESULT.txt
 RC55-SITE-QUALITY-AUDIT.md
 RC55-TEST-RESULT.txt
+RC56-SITE-QUALITY-AUDIT.md
+RC56-TEST-RESULT.txt
 RC6-LIFECYCLE-NOTES.md
 RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt
 RC8_9_VERSION_SYNC_TEST_RESULT.txt
@@ -1526,6 +1529,7 @@ RELEASE_NOTES_v9.9.0-RC52.md
 RELEASE_NOTES_v9.9.0-RC53.md
 RELEASE_NOTES_v9.9.0-RC54.md
 RELEASE_NOTES_v9.9.0-RC55.md
+RELEASE_NOTES_v9.9.0-RC56.md
 RELEASE_STATUS_v9.6.3.md
 REPOSITORY_REBUILD_v9.6.3.md
 REVENUE_FIRST_IMPROVEMENT_POLICY.md
@@ -2771,6 +2775,7 @@ tests/rc52_home_charts.js
 tests/rc53_writer_registration_receipt.js
 tests/rc54_legacy_observation_reservation.js
 tests/rc55_site_quality_audit.js
+tests/rc56_site_quality_audit.js
 tests/release/test_release_candidate_integrity.py
 tests/revenue_rc23.js
 tests/revenue_rc24.js
