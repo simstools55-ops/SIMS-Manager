@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC57",
+  "current_version": "9.9.0-RC59",
   "release_status": "UAT",
-  "notes": "RC57 administrator-only UAT: same local operator authorization as special diagnosis; no Starter or general Full/S3 audit access. RC56 audit engine unchanged. General release requires a separate decision following operational evaluation.",
-  "version": "9.9.0-RC57",
+  "notes": "RC59 administrator-only UAT: browser-local UTF-8 Hatena MT audit and unapproved limited diff previews. No source file/article writes, publishing, approval persistence or WXR intake.",
+  "version": "9.9.0-RC59",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC57",
-  "development_baseline": "9.9.0-RC56"
+  "starter_display_version": "9.9.0-RC59",
+  "development_baseline": "9.9.0-RC58"
 }

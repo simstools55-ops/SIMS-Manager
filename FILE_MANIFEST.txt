@@ -60,6 +60,8 @@ GITHUB-COMMIT-v9.9.0-RC54.txt
 GITHUB-COMMIT-v9.9.0-RC55.txt
 GITHUB-COMMIT-v9.9.0-RC56.txt
 GITHUB-COMMIT-v9.9.0-RC57.txt
+GITHUB-COMMIT-v9.9.0-RC58.txt
+GITHUB-COMMIT-v9.9.0-RC59.txt
 GITHUB-RELEASE-NOTES-v6.1.42.md
 GITHUB-RELEASE-NOTES-v6.1.43.md
 GITHUB-RELEASE-NOTES-v6.2.0.md
@@ -508,6 +510,10 @@ RC56-SITE-QUALITY-AUDIT.md
 RC56-TEST-RESULT.txt
 RC57-SITE-QUALITY-ADMIN-ACCESS.md
 RC57-TEST-RESULT.txt
+RC58-SITE-QUALITY-WORK-PLAN.md
+RC58-TEST-RESULT.txt
+RC59-HATENA-MT-PATCH-PREVIEW.md
+RC59-TEST-RESULT.txt
 RC6-LIFECYCLE-NOTES.md
 RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt
 RC8_9_VERSION_SYNC_TEST_RESULT.txt
@@ -1534,6 +1540,8 @@ RELEASE_NOTES_v9.9.0-RC54.md
 RELEASE_NOTES_v9.9.0-RC55.md
 RELEASE_NOTES_v9.9.0-RC56.md
 RELEASE_NOTES_v9.9.0-RC57.md
+RELEASE_NOTES_v9.9.0-RC58.md
+RELEASE_NOTES_v9.9.0-RC59.md
 RELEASE_STATUS_v9.6.3.md
 REPOSITORY_REBUILD_v9.6.3.md
 REVENUE_FIRST_IMPROVEMENT_POLICY.md
@@ -2781,6 +2789,8 @@ tests/rc54_legacy_observation_reservation.js
 tests/rc55_site_quality_audit.js
 tests/rc56_site_quality_audit.js
 tests/rc57_site_quality_admin_access.js
+tests/rc58_site_quality_work_plan.js
+tests/rc59_site_quality_mt.js
 tests/release/test_release_candidate_integrity.py
 tests/revenue_rc23.js
 tests/revenue_rc24.js

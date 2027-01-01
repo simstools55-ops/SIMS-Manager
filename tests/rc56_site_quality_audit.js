@@ -166,6 +166,6 @@ test('画面の新しい一覧と安全停止、JSONに全候補の出力',()=>{
  assert.equal(queue.length,0);assert.equal(els.resume.disabled,false);assert(els.message.textContent.includes('安全停止'));
  els.resume.click();assert.equal(queue[0].method,'sbmSiteQualityAuditBatch');queue.shift().ok({results:f.results.slice(0,2),stop:false});timers.shift()();queue.shift().ok({results:f.results.slice(2),stop:false});timers.shift()();
  assert.equal(els.checked.textContent,'3');assert.equal(els.unlinkedRows.children.length,3);assert.equal(els.metaRows.children.length,1);assert(els.reviewPlan.children.length>0);assert(els.similarInfo.textContent.includes('候補'));
- els.save.click();const r=JSON.parse(els.exportText.value);assert.equal(r.release,'9.9.0-RC57');assert.equal(r.noObservedLinks.length,3);assert.equal(r.managementReview.length,1);assert.equal(r.verdict,'NO_PUBLISH_OR_ADSENSE_VERDICT');assert(!script.includes('innerHTML'));
+ els.save.click();const r=JSON.parse(els.exportText.value);assert.equal(r.release,'9.9.0-RC59');assert.equal(r.noObservedLinks.length,3);assert.equal(r.managementReview.length,1);assert.equal(r.verdict,'NO_PUBLISH_OR_ADSENSE_VERDICT');assert(!script.includes('innerHTML'));
 });
 console.log(n+' RC56 focused tests passed (GAS/network mocked).');

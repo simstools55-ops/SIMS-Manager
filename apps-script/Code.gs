@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC57
- * Release summary: RC57 restricts site quality audit to the existing SIMS special-diagnosis operator authorization.
+ * Current version: 9.9.0-RC59
+ * Release summary: RC59 adds browser-local Hatena MT export audit and unapproved exact HTML patch previews.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC57';
+const SBM_VERSION = '9.9.0-RC59';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -34499,6 +34499,8 @@ function sbmWorkStatusAfterStateChange_(){
  * RC55: Site Quality Audit (read-only, manually started, UAT).
  * RC56: bounded foundation reachability and review candidates.
  * RC57: operator-only, shares the existing special-diagnosis authorization.
+ * RC58: read-only work plan, local JSON analysis review and exact URL candidate grouping.
+ * RC59: local raw MT audit and narrowly scoped unapproved patch previews.
  * No workflow writes, caches, triggers, registrations, or external link fetches.
  * ========================================================================== */
 const SBM_SITE_QUALITY_AUDIT_LIMITS = Object.freeze({inventory:5000,scan:1000,batch:2,htmlChars:1500000,tokens:35000,ids:3500,links:350,findings:350,foundationFetches:4});
@@ -35127,7 +35129,7 @@ function sbmSiteQualityAuditAggregate_(inventory,selected,results,home){
   step('SAME_STRUCTURE_REVIEW','同一見出し構成の確認候補',groups(shapes).length,'同一構造は不良ではない。記事固有の判断基準・具体例・読者価値を確認する。','組');
   step('SIMILAR_STRUCTURE_REVIEW','類似見出し構成の確認候補',nearPairCount,'同じ記事が複数ペアに入る。すべてのペアを修正する必要はなく、類似傾向を代表記事から確認する。','ペア');
   step('EXACT_TEXT_OR_TITLE_REVIEW','同一本文・見出し列・タイトルの確認候補',groups(bodies).length+groups(headings).length+groups(titles).length,'重複や役割を本文で確認する。一致グループ数の合計（重なる場合あり）。','組');
-  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.1.0',release:'9.9.0-RC57',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
+  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.2.0',release:'9.9.0-RC59',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
     inventoryReadAt:inventory.checkedAt,finishedAt:new Date().toISOString(),
     coverage:{inventory:items.length,ready:inventory.ready,selected:selectedIds.size,checked:checked.length,failed:results.length-checked.length,
       pending:countStatus('PENDING'),notSelected:countStatus('NOT_SELECTED'),excluded:countStatus('EXCLUDED'),inventoryNotChecked:items.filter(x=>x.status==='NOT_CHECKED').length,
@@ -35143,10 +35145,454 @@ function sbmSiteQualityAuditAggregate_(inventory,selected,results,home){
     verdict:'NO_PUBLISH_OR_ADSENSE_VERDICT'};
 }
 
+// RC58: Derive a read-only, article-level review plan from a live report or a local export analysis.
+// Self-contained so the same pure logic runs inside the manager-only dialog.
+function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
+  const imported=mode==='EXPORT_ANALYSIS';
+  if(!inventory||!inventory.site||!Array.isArray(inventory.items)||!source||typeof source!=='object')throw new Error('作業一覧の入力が不明です。');
+  const origin=String(inventory.site.origin||''), prefix=String(inventory.site.prefix||'/');
+  if(!/^https:\/\/[a-z0-9.-]+$/i.test(origin)||!prefix.startsWith('/'))throw new Error('設定サイトを確認できません。');
+  const within=u=>typeof u==='string'&&u.length<=4096&&u.startsWith(origin+prefix)&&!/[\u0000-\u0020\u007f\\]/.test(u);
+  // Export analysis reader deliberately accepts only article URLs in the recorded MT analysis scope.
+  const exportUrl=u=>within(u)&&u.startsWith(origin+prefix+'entry/')&&!/[?#]/.test(u)&&!/(?:^|\/)(?:\.{1,2}|%2e(?:%2e)?)(?:\/|$)/i.test(u);
+  const allByUrl=new Map(),idCounts=new Map(),readyByUrl=new Map();
+  for(const x of inventory.items){
+    if(x.id)idCounts.set(x.id,(idCounts.get(x.id)||0)+1);
+    if(x.url){if(!allByUrl.has(x.url))allByUrl.set(x.url,[]);allByUrl.get(x.url).push(x);}
+  }
+  for(const [u,rr] of allByUrl)if(rr.length===1&&rr[0].status==='READY'&&idCounts.get(rr[0].id)===1&&within(u))readyByUrl.set(u,rr[0]);
+  const exportSet=new Set(), plans=new Map(),links=new Map(), optional=new Map(), optionalArticles=new Set(),unmatched=new Set();
+  let skippedFindings=0,unrecognized=0;
+  const labels={
+    PREPARE:'限定修正の差分を準備',LINK:'リンク・参照先を確認',EDITORIAL:'本文・記事の役割を確認',VERIFY:'取得・管理情報を確認'
+  };
+  const rule={
+    HTML_EMPTY_HEADING:['PREPARE','空見出し','本文編集画面で空の見出しを探す。空の目次項目と参照先も確認し、必要な要素を残した限定差分を作る。'],
+    HTML_DUPLICATE_ID:['LINK','ID重複','同じIDの要素と参照リンクを確認。参照先の意図を確かめてから重複を解消する差分を作る。'],
+    HTML_EMPTY_HREF:['PREPARE','空リンク','空のリンクの用途を確認。不要ならリンクまたは空項目だけを取り除く差分を作る。'],
+    HTML_FRAGMENT_ABSENT_IN_FETCHED_SOURCE:['LINK','本文内アンカー','記事の実際の目次・リンク動作を確認し、正しい見出しIDに合わせる。'],
+    CROSS_FRAGMENT_ABSENT_IN_FETCHED_SOURCE:['LINK','別記事へのアンカー','リンク先記事の実際の見出し・IDを確認し、正しい箇所へ案内する。'],
+    HTML_SELF_REFERENCE:['LINK','自己参照','自分の記事を関連記事として紹介していないか確認。意図的な引用や戻るリンクは維持する。'],
+    POSSIBLE_SELF_REFERENCE:['LINK','自己参照の別名候補','URLの別名・表示を確認し、同一記事なら意図を確認する。'],
+    TOC_NO_STATIC_LINK:['LINK','目次リンク未観測','公開画面で目次の表示と移動を確認。動的生成される目次を誤って直さない。'],
+    INTERNAL_TARGET_NOT_IN_INVENTORY:['LINK','未収録URL','リンク先が現在利用できるか確認。固定ページや未登録の場合はリンク切れと決めつけない。'],
+    INTERNAL_TARGET_ALIAS_REVIEW:['LINK','別名URL','実際の遷移先と登録URLを確認。推測で置換しない。'],
+    TARGET_UNAVAILABLE_IN_INVENTORY:['LINK','対象外等のリンク先','リンク先の公開・管理状態と読者への案内を確認する。'],
+    ARTICLE_NOT_CHECKED:['VERIFY','記事取得未確認','URL・通信・本文抽出条件を確認。不良記事とせず、必要なら再監査する。'],
+    EXTRACTION_LIMIT:['VERIFY','抽出上限','今回の検査に上限がある。実画面で補足確認する。'],
+    URL_NOT_PARSED:['VERIFY','URL解析未確認','元のリンク表記と表示を確認する。'],
+    FRAGMENT_NOT_CHECKED:['VERIFY','アンカー未確認','対象のHTMLと表示を確認する。'],
+    HEADING_LEVEL_SKIP:['EDITORIAL','見出し階層','記事の論理構造に合う見出し階層か確認。機械的な一律変更はしない。'],
+    EXACT_TITLE_DUPLICATE:['EDITORIAL','同一タイトル','検索意図・本文・流入実績・改善状況を比較し、役割を区別する。自動統合・削除しない。'],
+    SAME_BODY:['EDITORIAL','同一本文候補','本文と公開状況を照合し、記事それぞれの役割を確認する。自動削除しない。'],
+    SAME_HEADING_TEXT:['EDITORIAL','同一見出し列候補','題材と読者価値が本当に重なるか本文で確認する。'],
+    NO_OBSERVED_LINKS:['EDITORIAL','発・受リンク未観測','本当に関連する記事がある場合だけ自然な導線を追加する。必須リンク数は設けない。'],
+    MANAGEMENT_TITLE:['VERIFY','管理タイトル情報','記事管理のタイトル取得状況を確認する。公開記事のタイトル変更とは区別する。'],
+    HATENA_EMBED_SUFFIX_REVIEW:['LINK','はてな埋め込み記法候補','埋め込みカードの意図と実際の表示を確認し、通常リンクに直すか判断する。'],
+    EMPTY_OR_HASH_LINK:['PREPARE','空の目次・リンク','空の項目の目的を確認し、必要な子項目を残す限定差分を作る。']
+  };
+  const alias={EMPTY_HEADING:'HTML_EMPTY_HEADING',DUPLICATE_ID:'HTML_DUPLICATE_ID',SELF_URL_NO_FRAGMENT:'HTML_SELF_REFERENCE',
+    LOCAL_ANCHOR_MISSING:'HTML_FRAGMENT_ABSENT_IN_FETCHED_SOURCE',CROSS_ARTICLE_ANCHOR_MISSING:'CROSS_FRAGMENT_ABSENT_IN_FETCHED_SOURCE',
+    INTERNAL_TARGET_NOT_IN_PUBLISHED_EXPORT:'INTERNAL_TARGET_NOT_IN_INVENTORY',EXACT_BODY_TEXT_DUPLICATE:'SAME_BODY',RAW_SOURCE_NOT_CHECKED:'ARTICLE_NOT_CHECKED'};
+  const optionalCodes=new Set(['NO_CATEGORY','NO_EXCERPT','NO_IMAGE_METADATA','NO_PAGE_TITLE_METADATA','IMG_ALT_ABSENT','IMG_ALT_EMPTY','IMG_NO_SRC','REPEATED_HEADING','NO_HEADING','NO_H2','BODY_H1','PARSER_RECOVERY','NO_INBOUND_OBSERVED','NO_OUTBOUND_OBSERVED','NO_INBOUND_OUTBOUND_OBSERVED','TABLE_WITHOUT_ROW','TABLE_WIDTH_VARIATION','EMPTY_BODY','EMPTY_HTML','INVALID_URL_SYNTAX','EXACT_URL_DUPLICATE']);
+  const activeItem=u=>readyByUrl.get(u)||null;
+  function opt(f){
+    const code=f.category, v=optional.get(code)||{code,count:0,urls:new Set()};
+    v.count++;v.urls.add(f.url);optional.set(code,v);optionalArticles.add(f.url);
+  }
+  function action(u,id,code,observation,target,detail){
+    const current=activeItem(u);
+    if(!current||(id!==undefined&&id!==current.id)){unmatched.add(u);skippedFindings++;return null;}
+    if(!Object.prototype.hasOwnProperty.call(rule,code)){unrecognized++;return null;}
+    const r=rule[code];let p=plans.get(current.id);
+    if(!p){p={id:current.id,url:current.url,title:current.title,groups:new Set(),items:new Map()};plans.set(current.id,p);}
+    p.groups.add(r[0]);
+    const k=JSON.stringify([code,target||'']), existing=p.items.get(k);
+    if(existing){existing.occurrences++;return p;}
+    p.items.set(k,{code,category:r[0],label:r[1],action:r[2],observation,detail:String(detail||'').slice(0,1000),target:String(target||'').slice(0,4096),occurrences:1});
+    return p;
+  }
+  function groupedLink(p,href,kind){
+    // Only exact, site-scope, absolute URLs are grouped. Relative/foreign/ambiguous links remain article-specific.
+    if(!p||!within(href)||/[?#]/.test(href))return;
+    const key=href;let g=links.get(key);
+    if(!g){g={observedUrl:href,sourceArticleIds:new Set(),occurrences:0,kinds:new Set()};links.set(key,g);}
+    g.sourceArticleIds.add(p.id);g.occurrences++;g.kinds.add(kind);
+  }
+  const siteTasks=[];
+  let coverage={},reference={};
+  if(imported){
+    if(source.format!=='SIMS_HATENA_EXPORT_AUDIT_PROTOTYPE_V1'||!source.meta||!Array.isArray(source.inventory)||!Array.isArray(source.findings)||
+       source.inventory.length<1||source.inventory.length>5000||source.findings.length>20000||
+       source.meta.published_count!==source.inventory.length)throw new Error('対応するはてなエクスポート解析JSONではないか、件数／形式を確認できません。');
+    for(const x of source.inventory){
+      if(!x||!exportUrl(x.url)||exportSet.has(x.url)||x.published===false)throw new Error('解析JSONの記事URLが重複・不正・別サイト・下書き候補です。現在のブログを確認してください。');
+      exportSet.add(x.url);
+    }
+    let excluded=0,missing=0,uncertain=0,matched=0,titleDifferences=0;
+    for(const x of source.inventory){
+      const u=x.url;
+      if(activeItem(u)){matched++;if(typeof x.title==='string'&&x.title!==activeItem(u).title)titleDifferences++;}
+      else {
+        const rr=allByUrl.get(u)||[];
+        if(!rr.length)missing++;else if(rr.length===1&&rr[0].status==='EXCLUDED')excluded++;else uncertain++;
+      }
+    }
+    coverage={exportPublished:exportSet.size,matched,excluded,missing,uncertain,titleDifferences,registered:inventory.items.length,ready:readyByUrl.size};
+    if(!matched)throw new Error('現在の記事管理と完全一致する対象記事がありません。別ブログの解析JSONは使用できません。');
+    for(const f of source.findings){
+      if(!f||typeof f.category!=='string'||f.category.length>100||!exportSet.has(f.url)||typeof f.detail!=='string'||f.detail.length>5000||
+        (f.href!==undefined&&(typeof f.href!=='string'||f.href.length>4096)))throw new Error('解析JSONの指摘形式または記事との対応が不正です。');
+      if(optionalCodes.has(f.category)){if(activeItem(f.url))opt(f);else{unmatched.add(f.url);skippedFindings++;}continue;}
+      const code=Object.prototype.hasOwnProperty.call(alias,f.category)?alias[f.category]:f.category;
+      const p=action(f.url,undefined,code,'提供された解析JSONの観測（現在の本文は未確認）',f.href||'',f.detail+(f.anchor?'／リンク文言：'+String(f.anchor).slice(0,300):''));
+      if(code==='INTERNAL_TARGET_NOT_IN_INVENTORY'||code==='HATENA_EMBED_SUFFIX_REVIEW')groupedLink(p,f.href||'',code);
+    }
+    reference={optionalObservations:Array.from(optional.values()).map(x=>({code:x.code,occurrences:x.count,articles:x.urls.size})),optionalArticleCount:optionalArticles.size};
+    siteTasks.push({label:'エクスポートと現在の記事を照合',action:'対象外・未登録・照合不能の記事は処置候補から除外。現在の本文と実際の表示を確認してから作業する。'});
+  }else{
+    if(mode!=='LIVE_STATIC'||source.format!=='SIMS_SITE_QUALITY_AUDIT_V1'||!source.site||source.site.origin!==origin||
+      !Array.isArray(source.issues)||!Array.isArray(source.articles)||!source.coverage)throw new Error('監査結果と設定サイトの対応を確認できません。');
+    coverage=Object.assign({},source.coverage);
+    for(const f of source.issues){
+      if(!f)continue;
+      let code=f.code;
+      // SOURCE_FACT is evidence required for PREPARE, never an automatic edit decision.
+      const prep=Object.prototype.hasOwnProperty.call(rule,code)&&rule[code][0]==='PREPARE';
+      if(prep&&f.classification!=='SOURCE_FACT'){code='FRAGMENT_NOT_CHECKED';}
+      const p=action(f.articleUrl,f.articleId,code,f.classification,f.target,f.detail);
+      if(f.code==='INTERNAL_TARGET_NOT_IN_INVENTORY')groupedLink(p,f.target||'',f.code);
+    }
+    const grouped=[['sameTitleCandidates','EXACT_TITLE_DUPLICATE'],['sameBodyTextCandidates','SAME_BODY'],['sameHeadingTextCandidates','SAME_HEADING_TEXT']];
+    for(const [prop,code] of grouped)for(const g of source[prop]||[])for(const a of g.articles||[]){
+      action(a.url,a.id,code,'一致候補（意味の重複は未判定）','',(g.articles||[]).filter(x=>x.id!==a.id).slice(0,8).map(x=>x.id+' '+x.title).join('／'));
+    }
+    if(source.linkObservation&&source.linkObservation.scope==='ALL_READY_ARTICLES_STATIC'){
+      for(const a of source.noObservedLinks||[])action(a.url,a.id,'NO_OBSERVED_LINKS','観測なし（孤立とは断定しない）','','本文発・受リンク未観測');
+    }else if((source.noObservedLinks||[]).length){
+      siteTasks.push({label:'内部リンクの確認は範囲を広げてから',action:'今回は未取得・未確認を含むため、発・受リンク未観測だけで追加作業を決めない。'});
+    }
+    for(const a of source.managementReview||[])action(a.url,a.id,'MANAGEMENT_TITLE','管理情報の観測','','管理タイトルの取得状態を確認');
+    // Site-level direction, not dozens of shape pairs becoming article edit jobs.
+    if((source.repeatedHeadingShapes||[]).length||(source.structureSimilarity&&source.structureSimilarity.candidatePairCount)){
+      siteTasks.push({label:'似た構成は代表記事で確認',action:'見出し構成が似るだけでは不良ではない。代表記事の判断基準・具体例・独自価値を確認し、必要な記事だけ個別改善する。'});
+    }
+    const siteCodes=new Set(['FOUNDATION_HTTP_404_410','FOUNDATION_LINK_REVIEW','SCOPE_INCOMPLETE','FETCH_OR_EXTRACTION_NOT_CHECKED']);
+    for(const v of source.reviewPlan||[])if(siteCodes.has(v.code))siteTasks.push({label:v.label+'：'+v.count+v.unit,action:v.action});
+    if(source.issueOutputTruncated)siteTasks.push({label:'詳細の出力上限',action:'保存上限を超えた指摘があります。作業一覧も完全ではありません。'});
+  }
+  const linkGroups=[];
+  for(const g of links.values()){
+    const old=g.observedUrl;
+    let candidate=null, basis='候補を自動特定できません。実際の遷移先と記事を確認してください。';
+    // Never use client-supplied correction strings. Recompute exact matching candidates, only for known date-path and embed patterns.
+    if(!allByUrl.has(old)&&(!imported||!exportSet.has(old))){
+      const options=[];
+      if(/:embed(?::cite)?$/.test(old)){
+        const u=old.replace(/:embed(?::cite)?$/,'');
+        if(activeItem(u)&&(!imported||exportSet.has(u)))options.push({u,why:'埋め込み接尾辞を除く完全一致URL（記法・実表示を要確認）'});
+      }else {
+        const m=old.match(/^(https:\/\/[^/]+\/entry\/)(20\d\d)(\/\d{2}\/\d{2}\/\d{6})$/);
+        if(m)for(const y of [Number(m[2])-1]){
+          const u=m[1]+y+m[3];
+          if(activeItem(u)&&(!imported||exportSet.has(u)))options.push({u,why:'年だけ1年前、月・日・時刻が同じ完全一致URL（年次更新時の誤置換候補・記事の意図は要確認）'});
+        }
+      }
+      if(options.length===1){candidate=activeItem(options[0].u);basis=options[0].why;}
+      else if(options.length>1)basis='複数の候補が一致。自動選択せず本文で判断する。';
+    }else basis='現在の台帳または解析記事一覧に元のURLが存在。置換候補は設定しない。';
+    linkGroups.push({observedUrl:old,occurrences:g.occurrences,sourceArticleIds:Array.from(g.sourceArticleIds).sort(),kind:Array.from(g.kinds).sort(),
+      candidate:candidate?{id:candidate.id,url:candidate.url,title:candidate.title}:null,basis,decision:'REVIEW_REQUIRED'});
+  }
+  linkGroups.sort((a,b)=>Number(!!b.candidate)-Number(!!a.candidate)||b.occurrences-a.occurrences||a.observedUrl.localeCompare(b.observedUrl));
+  const order=['PREPARE','LINK','EDITORIAL','VERIFY'], groupCounts={PREPARE:0,LINK:0,EDITORIAL:0,VERIFY:0};
+  const articles=Array.from(plans.values()).map(p=>{
+    const categories=order.filter(k=>p.groups.has(k));
+    for(const g of categories)groupCounts[g]++;
+    return {id:p.id,url:p.url,title:p.title,categories,priority:order.indexOf(categories[0])+1,items:Array.from(p.items.values()).sort((a,b)=>order.indexOf(a.category)-order.indexOf(b.category)),decision:'REVIEW_REQUIRED'};
+  }).sort((a,b)=>a.priority-b.priority||a.id.localeCompare(b.id));
+  return {format:'SIMS_SITE_QUALITY_WORK_PLAN_V1',version:'1.0.0',release:'9.9.0-RC59',source:mode,site:inventory.site.url,
+    inventoryReadAt:inventory.checkedAt,inventoryFingerprint:inventory.token,providedSourceFileSha256:imported&&typeof source.meta.file_sha256==='string'&&/^[a-f0-9]{64}$/i.test(source.meta.file_sha256)?source.meta.file_sha256:null,sourceCoverage:coverage,actionArticleCount:articles.length,groupCounts,labels,articles,linkGroups,siteTasks,reference,
+    skippedFindings,unmatchedArticleCount:unmatched.size,unrecognizedFindings:unrecognized,
+    limitations:['作業候補であり、自動修正・承認確定・品質採点・AdSense合否判定はしない。','区分は重複する。記事件数の合計は異なる場合がある。','候補URLは台帳・解析一覧の完全一致を照合しただけで、HTTP応答や本文の意味、最新状態は未確認。','解析ファイル内の修正差分や承認情報は利用せず、内容はブラウザー内でのみ処理する。']};
+}
+
+// RC59: browser-local MT audit + narrowly scoped, unapproved exact replacements.
+// No DOM parsing, HTML rendering, URL fetching, or content write operation.
+async function sbmSiteQualityAuditMtRead_(inventory,filename,buffer){
+  const MAX=32*1024*1024, MAX_RECORDS=5000, MAX_FINDINGS=20000;
+  if(!inventory||!inventory.site||!Array.isArray(inventory.items)||inventory.site.prefix!=='/'||
+     !/^https:\/\/[a-z0-9.-]+$/i.test(inventory.site.origin||''))throw new Error('ルート配信のHTTPSはてなブログ設定を確認してください。');
+  const origin=inventory.site.origin,host=inventory.site.host;
+  if(typeof host!=='string'||origin!=='https://'+host||typeof filename!=='string'||
+    !new RegExp('^'+host.replace(/[.*+?^$\\{}()|[\]]/g,'\\$&')+'\\.export(?: \\([0-9]+\\))?\\.txt$','i').test(filename))
+    throw new Error('現在のブログの標準エクスポートファイル名（'+host+'.export.txt）を使用してください。');
+  if(!buffer||!Number.isInteger(buffer.byteLength)||buffer.byteLength<1||buffer.byteLength>MAX)throw new Error('MTファイルは32MB以下のUTF-8テキストを使用してください。');
+  if(typeof TextDecoder!=='function'||typeof TextEncoder!=='function'||typeof crypto==='undefined'||!crypto.subtle)
+    throw new Error('UTF-8またはSHA256を安全に利用できません。対応ブラウザーで開いてください。');
+  const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const enc=new TextEncoder(),shaText=s=>digest(enc.encode(s));
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);
+  if(text.includes('\u0000'))throw new Error('テキスト内にNUL文字が含まれます。');
+  const fileSha=await digest(buffer);
+  const blocks=text.split(/(?:^|\r?\n)--------(?:\r?\n|$)/g);
+  if(blocks.length<2||blocks.length-1>MAX_RECORDS||blocks.pop().trim())throw new Error('MT記事区切りまたは最終レコードを確認できません。');
+  const records=[],published=new Map(),seen=new Set();
+  let drafts=0;
+  for(const rawBlock of blocks){
+    const block=rawBlock.replace(/^(?:\r?\n)+/,'');
+    if(!block.trim())throw new Error('空の記事レコードを検出しました。');
+    const parts=block.split(/(?:^|\r?\n)-----(?:\r?\n|$)/g), header=parts.shift();
+    if(!parts.length)throw new Error('MT本文区切りがありません。');
+    const h=Object.create(null);
+    for(const l of header.split(/\r?\n/)){
+      const m=l.match(/^([A-Z][A-Z _-]*): ?(.*)$/);
+      if(!m)throw new Error('MTヘッダーの形式が不明です。');
+      if(m[1]==='CATEGORY'){(h.CATEGORY||(h.CATEGORY=[])).push(m[2]);continue;}
+      if(Object.prototype.hasOwnProperty.call(h,m[1]))throw new Error('MTヘッダーが重複しています。');
+      h[m[1]]=m[2];
+    }
+    if(!h.TITLE||!h.AUTHOR||!h.DATE||!h.BASENAME||!['Publish','Draft'].includes(h.STATUS))throw new Error('タイトル・著者・日付・公開状態・BASENAMEを確認できません。');
+    // RC59: dated Hatena paths, or a conservative ASCII custom slug. No inferred dates or arbitrary URLs.
+    const basename=h.BASENAME;
+    if(!/^(?:\d{4}\/\d{2}\/\d{2}\/\d{6}|[a-zA-Z0-9][a-zA-Z0-9_-]{0,180})$/.test(basename))throw new Error('未対応のBASENAMEです。自動変換しません。');
+    const url=origin+'/entry/'+basename;
+    if(seen.has(url))throw new Error('BASENAMEが重複しています。自動的に統合しません。');
+    seen.add(url);
+    const sections=Object.create(null);
+    for(const p of parts){
+      if(!p.trim())continue;
+      const m=p.match(/^([A-Z][A-Z ]*):(?:\r?\n|$)/);
+      if(!m||!['BODY','EXTENDED BODY','EXCERPT','COMMENT','PING','KEYWORDS'].includes(m[1]))throw new Error('未対応のMTセクションです。');
+      if(['COMMENT','PING','KEYWORDS'].includes(m[1]))continue;
+      if(Object.prototype.hasOwnProperty.call(sections,m[1]))throw new Error('MT本文セクションが重複しています。');
+      sections[m[1]]=p.slice(m[0].length);
+    }
+    if(!Object.prototype.hasOwnProperty.call(sections,'BODY'))throw new Error('BODYセクションがありません。');
+    if(h.STATUS==='Draft'){drafts++;continue;}
+    const r={url,title:h.TITLE,header:h,sections,body:sections.BODY,extended:Object.prototype.hasOwnProperty.call(sections,'EXTENDED BODY')};
+    records.push(r);published.set(url,r);
+  }
+  if(!records.length)throw new Error('公開記事がありません。');
+  // Filename identifies the export tentatively. Require at least one exact URL AND title to corroborate.
+  const ids=new Map(),urls=new Map(),ready=new Map();
+  for(const x of inventory.items){ids.set(x.id,(ids.get(x.id)||0)+1);if(x.url){if(!urls.has(x.url))urls.set(x.url,[]);urls.get(x.url).push(x);}}
+  for(const [u,rs] of urls)if(rs.length===1&&rs[0].status==='READY'&&ids.get(rs[0].id)===1&&published.has(u))ready.set(u,rs[0]);
+  if(!ready.size||!records.some(r=>ready.has(r.url)&&ready.get(r.url).title===r.title))throw new Error('現在の記事台帳にURL・タイトルが一致する公開記事がありません。同じブログのデータか確認してください。');
+  const findings=[],byTarget=new Map(),edges=new Set(),ins=new Set(),outs=new Set(),titles=new Map(),texts=new Map(),patches=[];
+  let checked=0,notChecked=0;
+  const decode=s=>String(s||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(all,k)=>{
+    const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0'};
+    if(k[0]!=='#')return named[k.toLowerCase()]||all;
+    const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1));
+    return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):all;
+  });
+  const norm=s=>decode(s).replace(/\s+/g,' ').trim();
+  function f(r,category,detail,extra){
+    if(findings.length>=MAX_FINDINGS)throw new Error('指摘20000件の処理上限に達しました。完全な結果は作成しません。');
+    findings.push(Object.assign({category,url:r.url,detail:String(detail||'').slice(0,1000)},extra||{}));
+  }
+  // Token offsets use JS UTF-16 code units. No detached DOM or rendering of untrusted HTML.
+  function tokenize(s){
+    if(s.length>1500000)return null;
+    const t=[],literal=new Set(['script','style','template','noscript','iframe','svg','canvas','textarea','title','xmp','object']);
+    const re=/<!--[\s\S]*?-->|<![^>]*>|<\?[^>]*\?>|<\/?[a-zA-Z][a-zA-Z\d:_-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
+    let last=0,m;
+    function appendText(a,b){
+      if(b>a){const v=s.slice(a,b);if(/<!--|<\/?[a-zA-Z]/.test(v))return false;t.push({type:'text',text:v,at:a,end:b});}
+      return true;
+    }
+    while((m=re.exec(s))){
+      if(t.length>=35000||!appendText(last,m.index))return null;
+      const raw=m[0],at=m.index;last=re.lastIndex;
+      if(raw.startsWith('<!--')||raw.startsWith('<!')||raw.startsWith('<?')){t.push({type:'other',at,end:last,raw});continue;}
+      const q=raw.match(/^<(\/?)([a-zA-Z][a-zA-Z\d:_-]*)([\s\S]*?)>$/),tag=q[2].toLowerCase();
+      if(q[1]){t.push({type:'end',tag,at,end:last,raw});continue;}
+      const a=Object.create(null), attrs=/([^\s=\/>"\']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+      let v,duplicate=false;while((v=attrs.exec(q[3]))){
+        const k=v[1].toLowerCase();if(Object.prototype.hasOwnProperty.call(a,k)){duplicate=true;continue;}
+        a[k]=decode(v[2]!==undefined?v[2]:v[3]!==undefined?v[3]:v[4]!==undefined?v[4]:'');
+      }
+      t.push({type:'start',tag,a,at,end:last,raw,duplicate});
+      if(literal.has(tag)){
+        const close=new RegExp('<\\/'+tag+'\\s*>','ig');close.lastIndex=last;const z=close.exec(s);
+        if(!z||(tag==='template'&&/<template\b/i.test(s.slice(last,z.index))))return null;
+        last=re.lastIndex=close.lastIndex;t.push({type:'end',tag,at:z.index,end:last,raw:z[0]});
+      }
+    }
+    if(!appendText(last,s.length)||t.length>35000)return null;
+    return t;
+  }
+  function endOf(t,i){
+    let depth=1;const tag=t[i].tag;
+    for(let j=i+1;j<t.length;j++)if(t[j].tag===tag){if(t[j].type==='start')depth++;else if(t[j].type==='end'&&--depth===0)return j;}
+    return -1;
+  }
+  function visible(t,a=0,b=t.length){
+    let s='';for(let i=a;i<b;i++){const x=t[i];if(x.type==='text')s+=' '+x.text;else if(x.type==='start'&&x.tag==='img'&&x.a.alt)s+=' '+x.a.alt;}
+    return norm(s);
+  }
+  const frag=s=>{try{return decodeURIComponent(s);}catch(e){return s;}};
+  function analyze(r){
+    const s=r.body+(r.extended?'\n'+r.sections['EXTENDED BODY']:''),t=tokenize(s);
+    if(!t||t.some(x=>x.type==='start'&&x.tag==='base'))return null;
+    const heads=[],targets=new Map(),anchors=[],img=[];
+    let unsupported=false;
+    for(let i=0;i<t.length;i++){
+      const x=t[i];if(x.type!=='start')continue;
+      if(x.duplicate)unsupported=true;
+      if(x.a.id){if(!targets.has(x.a.id))targets.set(x.a.id,[]);targets.get(x.a.id).push(i);}
+      if(x.tag==='a'&&x.a.name&&!targets.has(x.a.name))targets.set(x.a.name,[]);
+      if(/^h[1-6]$/.test(x.tag)){
+        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&/^h[1-6]$/.test(y.tag))){unsupported=true;continue;}
+        heads.push({i,j,level:Number(x.tag[1]),text:visible(t,i+1,j),id:x.a.id||''});
+      }
+      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href')){
+        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&y.tag==='a')){unsupported=true;continue;}
+        const href=x.a.href.trim(),anchor=visible(t,i+1,j).slice(0,300);
+        let u=null;
+        if(href&&!/[\u0000-\u0020\u007f\\]/.test(href)&&href.length<=4096){try{u=new URL(href,r.url);}catch(e){}}
+        anchors.push({href,anchor,u});
+      }
+      if(x.tag==='img')img.push(x);
+    }
+    return {t,heads,targets,anchors,img,unsupported,text:visible(t)};
+  }
+  function group(m,k,r){if(k){if(!m.has(k))m.set(k,[]);m.get(k).push(r);}}
+  function fingerprint(t){
+    const ids=[],hrefs=[],media=[],headings=[];
+    for(let i=0;i<t.length;i++){
+      const x=t[i];if(x.type!=='start')continue;
+      if(x.a.id)ids.push(x.a.id);
+      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href'))hrefs.push(x.a.href);
+      if(['img','iframe','table','script','style','object','video','audio','source'].includes(x.tag))media.push(x.raw);
+      if(/^h[1-6]$/.test(x.tag)){const j=endOf(t,i);if(j<0)return null;const h=visible(t,i+1,j);if(h)headings.push(x.tag+' '+h);}
+    }
+    return {text:visible(t),ids,hrefs,media,headings};
+  }
+  function prepare(r,a){
+    if(r.extended||a.unsupported||!ready.has(r.url))return null;
+    const t=a.t,s=r.body,edits=[];
+    const rawAt=(i,j)=>s.slice(t[i].at,t[j].end);
+    const singleRaw=(v,at)=>v.length>0&&s.indexOf(v)===at&&s.lastIndexOf(v)===at;
+    const ws=x=>x.type==='text'&&!norm(x.text);
+    function next(i){while(i<t.length&&ws(t[i]))i++;return i;}
+    function add(start,end,replacement,reason){const expected=s.slice(start,end);if(!singleRaw(expected,start))return false;edits.push({start,end,expected,replacement,reason});return true;}
+    // Pattern A: leading literal empty H1 and exactly one empty root TOC item.
+    // The nested TOC is promoted intact. No guessing or deleting its children.
+    const h=a.heads.find(x=>x.level===1&&!x.text&&t[x.i].at===0);
+    const toc=t.map((x,i)=>({x,i})).filter(y=>y.x.type==='start'&&y.x.tag==='ul'&&y.x.a.class==='table-of-contents');
+    if(h&&rawAt(h.i,h.j).match(/^<h1 id="">(?:\s|&nbsp;|&#160;)*<\/h1>$/)&&toc.length===1){
+      const i=toc[0].i,j=endOf(t,i),li=next(i+1),link=next(li+1);
+      if(j>i&&t[i].raw==='<ul class="table-of-contents">'&&t[li]&&t[li].raw==='<li>'&&t[link]&&t[link].raw==='<a href="#">'){
+        const closeA=endOf(t,link),nested=closeA>=0?next(closeA+1):-1;
+        if(closeA>link&&t.slice(link+1,closeA).every(ws)&&nested>=0&&t[nested]&&t[nested].raw==='<ul>'){
+          const j2=endOf(t,nested),closeLi=j2>=0?next(j2+1):-1;
+          if(j2>nested&&closeLi>=0&&t[closeLi]&&t[closeLi].raw==='</li>'&&next(closeLi+1)===j&&t[j].raw==='</ul>'&&
+             t.slice(nested+1,j2).some(x=>x.type==='start'&&x.tag==='a'&&x.a.href&&x.a.href!=='#')){
+            if(add(t[h.i].at,t[h.j].end,'','空の先頭H1を除去')&&!add(t[i].at,t[j].end,t[i].raw+s.slice(t[nested].end,t[j2].at)+t[j].raw,'空の目次親項目を除去し子項目を保持'))edits.length=0;
+          }
+        }
+      }
+    }
+    // Pattern B: trailing empty heading with an ASCII ID also used in exactly one meaningful heading.
+    // Only literal id/class attributes; no child nodes, script, or guessed alternate ID.
+    if(!edits.length){
+      for(const h of a.heads){
+        if(h.text||h.level===1||!/^[A-Za-z0-9_-]+$/.test(h.id)||s.slice(t[h.j].end).trim()||
+           (a.targets.get(h.id)||[]).length!==2||!a.heads.some(x=>x!==h&&x.id===h.id&&x.text&&x.i<h.i))continue;
+        const x=t[h.i],body=t.slice(h.i+1,h.j);
+        if(!/^<h[2-6]\s+id="[^"]+"(?:\s+class="[^"]*")?\s*>$/.test(x.raw)||!body.every(ws))continue;
+        add(x.at,t[h.j].end,'','末尾の空見出しのみ除去（有効な同一IDの見出しを保持）');break;
+      }
+    }
+    if(!edits.length)return null;
+    edits.sort((a,b)=>a.start-b.start);
+    if(edits.some((x,i)=>i&&edits[i-1].end>x.start))return null;
+    let after=s;
+    for(const x of edits.slice().reverse()){if(after.slice(x.start,x.end)!==x.expected)return null;after=after.slice(0,x.start)+x.replacement+after.slice(x.end);}
+    const rt=tokenize(after),before=fingerprint(t);if(!rt||!before)return null;
+    const aft=fingerprint(rt);if(!aft)return null;
+    const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+    const keptIds=Array.from(new Set(before.ids)).sort(),afterIds=Array.from(new Set(aft.ids)).sort();
+    if(before.text!==aft.text||!eq(before.headings,aft.headings)||!eq(before.media,aft.media)||!eq(keptIds,afterIds))return null;
+    if(edits.length===2){
+      if(!eq(before.ids,aft.ids)||before.hrefs.length!==aft.hrefs.length+1||!before.hrefs.some((v,i)=>v==='#'&&eq(before.hrefs.slice(0,i).concat(before.hrefs.slice(i+1)),aft.hrefs)))return null;
+    }else if(!eq(before.hrefs,aft.hrefs)||before.ids.length!==aft.ids.length+1||!before.ids.some((v,i)=>eq(before.ids.slice(0,i).concat(before.ids.slice(i+1)),aft.ids)))return null;
+    return {edits,after};
+  }
+  // Analyze public records only. The draft body is not returned to the client plan/diff.
+  for(const r of records){
+    group(titles,r.title.trim().replace(/\s+/g,' '),r);
+    if(!r.header.CATEGORY||!r.header.CATEGORY.length)f(r,'NO_CATEGORY','カテゴリーのエクスポート記載なし');
+    if(!r.sections.EXCERPT)f(r,'NO_EXCERPT','抜粋のエクスポート記載なし');
+    if(!r.header.IMAGE)f(r,'NO_IMAGE_METADATA','IMAGEヘッダー記載なし');
+    if(!r.header.HATENABLOG_PAGE_TITLE)f(r,'NO_PAGE_TITLE_METADATA','ページタイトル記載なし');
+    const a=analyze(r);
+    if(!a||a.unsupported){notChecked++;f(r,'RAW_SOURCE_NOT_CHECKED','HTML構造の一部を安全に解釈できないため本文点検を保留');continue;}
+    checked++;r.analysis=a;byTarget.set(r.url,a.targets);group(texts,a.text,r);
+    if(!a.heads.length)f(r,'NO_HEADING','明示的な見出し未観測');
+    else if(!a.heads.some(x=>x.level===2))f(r,'NO_H2','h2未観測');
+    const hcount=new Map();
+    for(let i=0;i<a.heads.length;i++){
+      const h=a.heads[i];if(!h.text)f(r,'EMPTY_HEADING','h'+h.level+' id='+h.id);
+      if(h.level===1)f(r,'BODY_H1',h.text);
+      if(i&&h.level-a.heads[i-1].level>1)f(r,'HEADING_LEVEL_SKIP','h'+a.heads[i-1].level+' '+a.heads[i-1].text+' → h'+h.level+' '+h.text);
+      if(h.text){const k='h'+h.level+' '+h.text;hcount.set(k,(hcount.get(k)||0)+1);}
+    }
+    for(const [k,n] of hcount)if(n>1)f(r,'REPEATED_HEADING',k);
+    for(const [id,loc] of a.targets)if(loc.length>1)f(r,'DUPLICATE_ID',id);
+    for(const x of a.img){if(!Object.prototype.hasOwnProperty.call(x.a,'alt'))f(r,'IMG_ALT_ABSENT','alt属性なし');else if(!x.a.alt)f(r,'IMG_ALT_EMPTY','alt属性が空');}
+    const prep=prepare(r,a);
+    if(prep){
+      const item=ready.get(r.url);
+      patches.push({articleId:item.id,url:r.url,title:item.title,exportTitle:r.title,section:'BODY',bodySha256:await shaText(r.body),proposedBodySha256:await shaText(prep.after),
+        operations:prep.edits,decision:'UNAPPROVED',verification:'EXPORT_SNAPSHOT_ONLY',checks:['非空見出し・本文文字列維持','画像・埋め込み・表等の開始タグ維持','非空の参照先ID集合維持','リンク順序維持（空の目次リンクのみ除く）','元文字列の一意一致と非重複差分']});
+    }
+  }
+  for(const r of records){
+    const a=r.analysis;if(!a)continue;
+    for(const l of a.anchors){
+      const h=l.href;
+      if(!h||h==='#'){f(r,'EMPTY_OR_HASH_LINK',h||'空のhref',{href:h,anchor:l.anchor});continue;}
+      const u=l.u;if(!u){f(r,'INVALID_URL_SYNTAX','URLを解析できない',{href:h,anchor:l.anchor});continue;}
+      if(!['http:','https:'].includes(u.protocol)||u.hostname!==host||u.username||u.password||u.port)continue;
+      // Date paths are exact, no slug rewriting or date inference.
+      const path=origin+u.pathname;
+      const fragment=frag(u.hash.slice(1)),hasFragment=fragment&&fragment.toLowerCase()!=='top'&&!fragment.startsWith(':~:text=');
+      if(path===r.url&&!u.search){
+        if(hasFragment&&!a.targets.has(fragment))f(r,'LOCAL_ANCHOR_MISSING','本文内に参照先ID/nameを未観測',{href:h,anchor:l.anchor});
+        else if(!u.hash)f(r,'SELF_URL_NO_FRAGMENT','自記事URL（意図を確認）',{href:h,anchor:l.anchor});
+        continue;
+      }
+      if(!u.pathname.startsWith('/entry/'))continue;
+      if(published.has(path)&&!u.search){
+        edges.add(r.url+'\n'+path);outs.add(r.url);ins.add(path);
+        if(hasFragment&&byTarget.has(path)&&!byTarget.get(path).has(fragment))f(r,'CROSS_ARTICLE_ANCHOR_MISSING','別記事本文に参照先を未観測',{href:u.href,anchor:l.anchor});
+      }else {
+        const embed=/:embed(?::cite)?$/.test(path)&&published.has(path.replace(/:embed(?::cite)?$/,''))&&!u.search&&!u.hash;
+        f(r,embed?'HATENA_EMBED_SUFFIX_REVIEW':'INTERNAL_TARGET_NOT_IN_PUBLISHED_EXPORT',embed?'埋め込み接尾辞を除くURLは存在。実表示と意図を確認。':'公開エクスポート記事一覧にリンク先未収録。HTTP未確認。',{href:u.href,anchor:l.anchor});
+      }
+    }
+  }
+  for(const r of records)if(r.analysis){
+    if(!ins.has(r.url))f(r,'NO_INBOUND_OBSERVED','公開記事からの本文受リンク未観測');
+    if(!outs.has(r.url))f(r,'NO_OUTBOUND_OBSERVED','公開記事への本文発リンク未観測');
+    if(!ins.has(r.url)&&!outs.has(r.url))f(r,'NO_INBOUND_OUTBOUND_OBSERVED','本文発・受リンクとも未観測');
+  }
+  for(const [map,code] of [[titles,'EXACT_TITLE_DUPLICATE'],[texts,'EXACT_BODY_TEXT_DUPLICATE']])for(const g of map.values())if(g.length>1)for(const r of g)f(r,code,'完全一致候補（記事の役割は未判定）');
+  const analysis={format:'SIMS_HATENA_EXPORT_AUDIT_PROTOTYPE_V1',meta:{file_sha256:fileSha,file_name:filename,record_count:records.length+drafts,published_count:records.length,draft_count:drafts,html_checked:checked,html_not_checked:notChecked,link_edges:edges.size},
+    inventory:records.map(r=>({url:r.url,title:r.title})),findings};
+  const diff={format:'SIMS_HATENA_EXPORT_PATCH_PREVIEW_V1',release:'9.9.0-RC59',site:inventory.site.url,inventoryFingerprint:inventory.token,sourceFileName:filename,sourceFileSha256:fileSha,
+    sourceBytes:buffer.byteLength,offsetUnit:'UTF16_CODE_UNITS_IN_BODY_SECTION_EXCLUDING_SEPARATOR_NEWLINE',status:'PREVIEW_ONLY',patches,
+    limitations:['ファイル内の出力済み本文スナップショットに対する未承認差分。現在の編集画面・公開HTMLでは未検証。','タイトル・日付・画像・広告等を含むその他の部分は変更しない。MT再インポート用ファイルではない。','本文ハッシュと台帳・現在の本文を再照合できない場合は適用しない。','ファイル名と台帳URL・タイトルで同一ブログを確認するが、MT自体はサイト所有を証明しない。']};
+  return {analysis,diff};
+}
+
 function sbmSiteQualityAuditDialogClient_(){
   'use strict';
   const e=id=>document.getElementById(id);
-  let inv=null, selected=[], results=[], home=null, report=null, busy=false, pause=false, loaded=false, serial=0;
+  let inv=null, selected=[], results=[], home=null, report=null, workPlan=null, mtDiff=null, busy=false, loadingWork=false, pause=false, loaded=false, serial=0;
   const cls={SOURCE_FACT:'確認事実（取得HTML）',REVIEW_CANDIDATE:'要確認',NOT_CHECKED:'未確認'};
   const statusNames={READY:'対象',CHECKED:'取得・静的検査済み',NOT_CHECKED:'未確認',EXCLUDED:'対象外',PENDING:'未実行',NOT_SELECTED:'今回選択外'};
   const codeNames={HTML_FRAGMENT_ABSENT_IN_FETCHED_SOURCE:'アンカー参照先未検出',HTML_SELF_REFERENCE:'自己参照候補',POSSIBLE_SELF_REFERENCE:'URL別名の自己参照候補',
@@ -35164,15 +35610,18 @@ function sbmSiteQualityAuditDialogClient_(){
   function lock(v){
     busy=v;e('start').disabled=v||!loaded||!inv||!inv.ready||selected.length>0;
     e('reload').disabled=v;
-    e('stop').disabled=!v||pause||!selected.length;
+    e('stop').disabled=!v||loadingWork||pause||!selected.length;
     e('resume').disabled=v||!selected.length||results.length>=selected.length;
     e('from').disabled=v||selected.length>0;e('count').disabled=v||selected.length>0;
     e('save').disabled=!report;
+    e('workLoad').disabled=v||!loaded||!inv; e('workFile').disabled=v||!loaded; e('workSave').disabled=v||!workPlan;
+    e('mtLoad').disabled=v||!loaded||!inv;e('mtFile').disabled=v||!loaded;e('mtSave').disabled=v||!mtDiff||!mtDiff.patches.length;
   }
   function reset(){
     const generation=++serial;
-    inv=null;selected=[];results=[];home=null;report=null;loaded=false;pause=false;
-    e('result').hidden=true;e('exportBox').hidden=true;progress();
+    inv=null;selected=[];results=[];home=null;report=null;workPlan=null;mtDiff=null;loadingWork=false;loaded=false;pause=false;
+    e('workSection').hidden=true;e('workFile').value='';e('mtFile').value='';e('mtPatchSection').hidden=true;
+    e('result').hidden=true;e('exportBox').hidden=true;e('workError').hidden=true;progress();
     txt('inventory','記事管理を読み取っています…');message('対象を確認中。ブログへのアクセスはまだ行いません。');lock(true);
     rpc('sbmSiteQualityAuditInventory',[],r=>{
       if(generation!==serial)return;
@@ -35191,6 +35640,143 @@ function sbmSiteQualityAuditDialogClient_(){
   function progress(){
     txt('progressText',results.length+' / '+selected.length+' 件 応答確認済み');
     e('progress').max=Math.max(1,selected.length);e('progress').value=results.length;
+  }
+  function articleCell(tr,a){
+    const x=document.createElement('td'), top=document.createElement('div');
+    top.textContent=a.id+' '+(a.title||'（タイトル未確認）');x.appendChild(top);
+    // The plan only contains exactly matched READY inventory URLs, never supplied link candidates.
+    if(a.url&&inv&&a.url.startsWith(inv.site.origin+inv.site.prefix)){
+      const link=document.createElement('a');link.textContent='記事を開く';link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';x.appendChild(link);
+      const sub=document.createElement('div');sub.className='small muted';sub.textContent=a.url;x.appendChild(sub);
+    }
+    tr.appendChild(x);
+  }
+  function renderWork(){
+    if(!workPlan)return;
+    e('workSection').hidden=false;
+    const w=workPlan,c=w.sourceCoverage,imported=w.source==='EXPORT_ANALYSIS';
+    txt('workSource',w.rawExport?'元のはてなブログMTエクスポート（現在の公開HTMLは未取得）':imported?'解析済みエクスポートJSON（現在の公開HTMLは未取得）':'今回の公開HTML監査');
+    txt('workTotal',w.actionArticleCount);txt('workPrepare',w.groupCounts.PREPARE);txt('workLinks',w.linkGroups.filter(x=>x.candidate).length);
+    txt('workSummary',imported?
+      '解析公開記事 '+c.exportPublished+'件／記事管理の完全一致・取得対象 '+c.matched+'件／管理対象外 '+c.excluded+'件／未登録 '+c.missing+'件／照合不能 '+c.uncertain+'件。照合済みのうちタイトル表記差 '+c.titleDifferences+'件。未照合の指摘 '+w.skippedFindings+'件は作業に含めません。':
+      '静的検査 '+c.checked+'記事／今回の未実行・未選択 '+(c.pending+c.notSelected)+'記事。検査範囲と出力上限に注意してください。');
+    txt('workCategories','限定差分準備 '+w.groupCounts.PREPARE+'記事／リンク確認 '+w.groupCounts.LINK+'記事／本文・役割確認 '+w.groupCounts.EDITORIAL+'記事／取得・管理情報確認 '+w.groupCounts.VERIFY+'記事（重複あり）。');
+    const tasks=e('workSiteTasks');clear(tasks);
+    w.siteTasks.forEach(t=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=t.label;p.appendChild(b);const d=document.createElement('div');d.className='small';d.textContent=t.action;p.appendChild(d);tasks.appendChild(p);});
+    txt('workOptional',imported?'参考観測（カテゴリ・画像alt・抜粋・リンク未観測等）：'+(w.reference.optionalArticleCount||0)+'記事。必須修正ではなく、作業一覧から分離しました。':'');
+    txt('workUnknown',w.unrecognizedFindings?'未分類の指摘 '+w.unrecognizedFindings+'件（作業候補は未作成）。':'');
+    const body=e('workLinkRows');clear(body);
+    w.linkGroups.slice(0,100).forEach(g=>{
+      const tr=document.createElement('tr');td(tr,g.observedUrl+'\n'+g.occurrences+'箇所／'+g.sourceArticleIds.length+'記事');
+      if(g.candidate)articleCell(tr,g.candidate);else td(tr,'特定できていません');
+      td(tr,g.basis+'\n元記事ID：'+g.sourceArticleIds.join('、'));body.appendChild(tr);
+    });
+    txt('workLinkInfo','同じ旧リンクをまとめた確認案件 '+w.linkGroups.length+'件／候補URLあり '+w.linkGroups.filter(g=>g.candidate).length+'件。候補は未承認・遷移先未確認です。'+(w.linkGroups.length>100?'（画面は先頭100件。保存結果は全件）':''));
+    renderWorkArticles();renderMtDiff();
+    e('workSave').disabled=busy;
+  }
+  function renderWorkArticles(){
+    if(!workPlan)return;
+    const filter=e('workFilter').value, q=e('workQuery').value.trim().toLowerCase(),body=e('workRows');
+    let all=workPlan.articles.filter(a=>(!filter||a.categories.includes(filter))&&(!q||(a.id+' '+a.url+' '+a.title+' '+a.items.map(i=>i.label+' '+i.target+' '+i.detail).join(' ')).toLowerCase().includes(q)));
+    clear(body);all.slice(0,60).forEach(a=>{
+      const tr=document.createElement('tr');articleCell(tr,a);
+      const x=document.createElement('td');
+      a.items.slice(0,8).forEach(i=>{
+        const p=document.createElement('p'),b=document.createElement('b');b.textContent=i.label+'（'+i.occurrences+'観測）';p.appendChild(b);
+        const d=document.createElement('div');d.className='small';d.textContent=i.action+'\n'+i.detail+(i.target?'\n'+i.target:'');p.appendChild(d);x.appendChild(p);
+      });
+      if(a.items.length>8){const d=document.createElement('div');d.textContent='その他 '+(a.items.length-8)+'種類。保存JSONで確認できます。';x.appendChild(d);}
+      tr.appendChild(x);td(tr,a.categories.map(k=>workPlan.labels[k]).join('\n')+'\n未承認');body.appendChild(tr);
+    });
+    txt('workCount','該当 '+all.length+'記事（画面先頭60件。記事単位で集約し、保存JSONには全候補を収録）');
+  }
+  function loadWorkFile(){
+    if(busy||!loaded||!inv)return;
+    const f=e('workFile').files&&e('workFile').files[0];
+    if(!f){message('解析済みJSONファイルを選択してください。','warning');return;}
+    if(f.size>5*1024*1024||typeof f.text!=='function'){message('5MB以下の解析済みJSONを使用してください。','warning');return;}
+    if(workPlan&&!confirm('現在表示中の作業一覧を入れ替えます。必要な結果を保存しましたか？'))return;
+    const generation=serial, oldToken=inv.token;loadingWork=true;lock(true);
+    const unlockWork=()=>{loadingWork=false;lock(false);};
+    message('管理者権限と記事台帳を再確認中。ファイルはサーバーに送信しません。');
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial)return;
+      if(!r||r.token!==oldToken){message('台帳が変わりました。「対象を再読込」してから読み込んでください。','warning');unlockWork();return;}
+      Promise.resolve().then(()=>f.text()).then(text=>{
+        if(generation!==serial)return;
+        if(typeof text!=='string'||text.length>5*1024*1024)throw new Error('ファイルサイズ上限を超えています。');
+        const candidate=sbmSiteQualityAuditWorkPlan_(r,JSON.parse(text.replace(/^\uFEFF/,'')),'EXPORT_ANALYSIS');
+        // A plan is view-only, separate from any previously generated scan report.
+        workPlan=candidate;mtDiff=null;renderWork();e('workError').hidden=true;
+        message('解析済みJSONを読み込み、現在の記事台帳と照合しました。候補は未承認です。','done');unlockWork();
+      }).catch(err=>{if(generation!==serial)return;message('解析JSONを読み込めません：'+String(err&&err.message||err),'error');unlockWork();});
+    },err=>{if(generation!==serial)return;message('管理者権限・記事台帳を確認できません：'+err,'error');unlockWork();});
+  }
+  function renderMtDiff(){
+    e('mtPatchSection').hidden=!mtDiff;
+    if(!mtDiff||!workPlan||!workPlan.rawExport)return;
+    const m=workPlan.rawExport;
+    txt('mtSummary','全 '+m.record_count+'件／公開 '+m.published_count+'件／下書き '+m.draft_count+'件（除外）／本文静的点検 '+m.html_checked+'件／未確認 '+m.html_not_checked+'件。');
+    txt('mtPatchCount','限定差分 '+mtDiff.patches.length+'記事・'+mtDiff.patches.reduce((n,p)=>n+p.operations.length,0)+'箇所（未承認）');
+    const body=e('mtPatchRows');clear(body);
+    mtDiff.patches.slice(0,30).forEach(p=>{
+      const tr=document.createElement('tr');articleCell(tr,{id:p.articleId,url:p.url,title:p.title});
+      const cell=document.createElement('td');
+      p.operations.forEach((op,i)=>{
+        const d=document.createElement('details'),summary=document.createElement('summary');
+        summary.textContent=(i+1)+'. '+op.reason;d.appendChild(summary);
+        const b=document.createElement('div');b.textContent='修正前（HTML文字列）';d.appendChild(b);
+        const old=document.createElement('pre');old.textContent=op.expected;old.className='mtDiffOld';d.appendChild(old);
+        const a=document.createElement('div');a.textContent='修正後（HTML文字列）';d.appendChild(a);
+        const after=document.createElement('pre');after.textContent=op.replacement||'（この空の要素を取り除く）';after.className='mtDiffNew';d.appendChild(after);cell.appendChild(d);
+      });
+      tr.appendChild(cell);td(tr,'未承認\n元本文のハッシュを記録済み');body.appendChild(tr);
+    });
+    if(mtDiff.patches.length>30)txt('mtPatchCount',mtDiff.patches.length+'記事（表示先頭30記事、保存には全件）');
+    e('mtSave').disabled=busy||!mtDiff.patches.length;
+  }
+  function loadMtFile(){
+    if(busy||!loaded||!inv)return;
+    const f=e('mtFile').files&&e('mtFile').files[0];
+    if(!f){message('はてなブログの元エクスポート（.txt）を選択してください。','warning');return;}
+    if(f.size<1||f.size>32*1024*1024||typeof f.arrayBuffer!=='function'){message('32MB以下のUTF-8 MTテキストを使用してください。','warning');return;}
+    if(workPlan&&!confirm('現在表示中の作業一覧と差分を入れ替えます。必要な結果を保存しましたか？'))return;
+    const generation=serial,oldToken=inv.token;loadingWork=true;lock(true);
+    const unlock=()=>{loadingWork=false;lock(false);};
+    message('管理者権限と台帳を再確認しています。MTファイルはサーバーへ送信しません。');
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial)return;
+      if(!r||r.token!==oldToken){message('台帳が変わりました。「対象を再読込」してから実行してください。','warning');unlock();return;}
+      message('PC内でMTファイルを解析し、限定差分を検証しています。ブログにはアクセスしません。');
+      Promise.resolve().then(()=>f.arrayBuffer()).then(bytes=>sbmSiteQualityAuditMtRead_(r,f.name,bytes)).then(x=>{
+        if(generation!==serial)return;
+        const candidate=sbmSiteQualityAuditWorkPlan_(r,x.analysis,'EXPORT_ANALYSIS');
+        candidate.rawExport=x.analysis.meta;
+        candidate.rawExport.patchArticles=x.diff.patches.length;
+        candidate.rawExport.patchOperations=x.diff.patches.reduce((n,p)=>n+p.operations.length,0);
+        workPlan=candidate;mtDiff=x.diff;renderWork();e('workError').hidden=true;
+        message('元MTファイルを解析し、作業一覧と未承認の限定差分を作成しました。元ファイル・ブログ記事は変更していません。','done');unlock();
+      }).catch(err=>{if(generation!==serial)return;message('MTファイルを読み込めません：'+String(err&&err.message||err),'error');unlock();});
+    },err=>{if(generation!==serial)return;message('管理者権限・台帳を確認できません：'+err,'error');unlock();});
+  }
+  function saveMtDiff(){
+    if(!mtDiff||!mtDiff.patches.length||busy)return;
+    const json=JSON.stringify(mtDiff,null,2);e('exportBox').hidden=false;e('exportText').value=json;
+    try{
+      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='SIMS-Hatena-Patch-Preview-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    }catch(err){message('差分JSONを下の欄からコピーして保存してください。','warning');}
+  }
+  function saveWork(){
+    if(!workPlan||busy)return;
+    const json=JSON.stringify(workPlan,null,2);e('exportBox').hidden=false;e('exportText').value=json;
+    try{
+      const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+      const a=document.createElement('a');a.href=url;a.download='SIMS-Site-Quality-Work-Plan-'+new Date().toISOString().slice(0,10)+'.json';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    }catch(err){message('作業一覧JSONを下の欄からコピーして保存してください。','warning');}
   }
   function renderReview(){
     const list=e('reviewPlan');clear(list);
@@ -35221,6 +35807,7 @@ function sbmSiteQualityAuditDialogClient_(){
   }
   function render(){
     if(!report)return;
+    try{report.workPlan=sbmSiteQualityAuditWorkPlan_(inv,report,'LIVE_STATIC');workPlan=report.workPlan;mtDiff=null;renderWork();e('workError').hidden=true;}catch(err){workPlan=null;e('workSection').hidden=true;e('workError').hidden=false;txt('workError','作業一覧は生成できませんでした。下の従来の監査結果をご確認ください：'+String(err&&err.message||err));}
     e('result').hidden=false;
     const c=report.coverage,m=report.metrics;
     txt('checked',c.checked);txt('unknown',c.failed+c.inventoryNotChecked);txt('pending',c.pending+c.notSelected);
@@ -35292,6 +35879,7 @@ function sbmSiteQualityAuditDialogClient_(){
   }
   function run(){
     if(!loaded||!inv||busy||selected.length)return;
+    if(workPlan&&workPlan.source==='EXPORT_ANALYSIS'&&!confirm('監査結果で現在の解析作業一覧を入れ替えます。必要な結果を保存しましたか？'))return;
     const ready=inv.items.filter(x=>x.status==='READY'), from=Number(e('from').value), count=e('count').value;
     if(!Number.isInteger(from)||from<1||from>ready.length){message('開始位置を確認してください。','error');return;}
     const n=count==='ALL'?inv.limits.scan:Math.min(Number(count),inv.limits.scan);
@@ -35307,8 +35895,10 @@ function sbmSiteQualityAuditDialogClient_(){
   }
   e('start').addEventListener('click',run);
   e('stop').addEventListener('click',()=>{if(busy){pause=true;e('stop').disabled=true;message('現在の取得が終わり次第停止します。');}});
-  e('resume').addEventListener('click',()=>{if(!busy&&selected.length>results.length){pause=false;lock(true);next();}});
-  e('reload').addEventListener('click',()=>{if(!busy){if(report&&!confirm('画面内の結果は破棄されます。必要な結果を保存しましたか？'))return;reset();}});
+  e('resume').addEventListener('click',()=>{if(!busy&&selected.length>results.length){if(workPlan&&workPlan.source==='EXPORT_ANALYSIS'&&!confirm('再開後に現在の解析作業一覧を入れ替えます。保存しましたか？'))return;pause=false;lock(true);next();}});
+  e('reload').addEventListener('click',()=>{if(!busy){if((report||workPlan)&&!confirm('画面内の結果は破棄されます。必要な結果を保存しましたか？'))return;reset();}});
+  e('workLoad').addEventListener('click',loadWorkFile);e('workSave').addEventListener('click',saveWork);e('mtLoad').addEventListener('click',loadMtFile);e('mtSave').addEventListener('click',saveMtDiff);
+  e('workFilter').addEventListener('change',renderWorkArticles);e('workQuery').addEventListener('input',renderWorkArticles);
   e('classification').addEventListener('change',renderIssues);e('query').addEventListener('input',renderIssues);e('articleFilter').addEventListener('change',renderArticles);
   e('save').addEventListener('click',()=>{
     if(!report)return;
@@ -35334,13 +35924,36 @@ function sbmSiteQualityAuditDialogHtml_(){
   progress{width:100%;height:12px;accent-color:#1967d2;margin:4px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.stat{border:1px solid #dadce0;border-radius:8px;padding:10px}.stat strong{display:block;font-size:25px;color:#174ea6}
   details{border:1px solid #dadce0;border-radius:7px;margin:9px 0;padding:9px 12px}summary{font-weight:600;cursor:pointer}.scroll{max-height:290px;overflow:auto;border:1px solid #dadce0}
   table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}th{background:#f5f7fa;position:sticky;top:0}.small{font-size:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;margin:8px 0}
-  .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}[hidden]{display:none!important}
+  .mtDiffOld,.mtDiffNew{max-height:160px;overflow:auto;padding:7px;border-radius:4px;background:#fff0ee}.mtDiffNew{background:#eef7ed}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}[hidden]{display:none!important}
   </style></head><body><h1>サイト品質監査 <span class="small muted">（管理者専用・試験）</span></h1><p class="muted">登録記事の公開HTMLとサイト基盤の応答から確認材料を表示します。記事・改善履歴は変更しません。</p>
   <div class="note" id="inventory">対象確認中</div>
   <div class="row"><label>開始位置 <input id="from" type="number" min="1" value="1"></label><label>取得範囲 <select id="count"><option value="10">10記事（動作確認）</option><option value="50">50記事</option><option value="ALL">残り全記事（最大1000）</option></select></label>
   <button id="start" class="primary" disabled>監査を開始</button><button id="stop" disabled>中止</button><button id="resume" disabled>続きから再開</button><button id="reload">対象を再読込</button></div>
   <div class="small muted">開始位置・件数は取得作業の範囲であり、品質合否の基準ではありません。1回2記事ずつ取得します。開始時にトップページと安全条件に合う固定ページを最大4件確認します。中止は処理単位の終了後に反映します。</div>
   <progress id="progress" value="0" max="1"></progress><div id="progressText" class="small muted">未開始</div><p id="message" class="message" aria-live="polite">準備中</p>
+  <details open><summary>元のはてなブログエクスポートを直接点検する（試験）</summary>
+    <p class="small muted">管理画面からエクスポートした標準MTテキスト（UTF-8・32MBまで）。公開記事のみを点検し、記事台帳との完全一致を確認します。元ファイルはPC内だけで処理します。WordPress WXRはまだ未対応です。</p>
+    <div class="row"><input type="file" id="mtFile" accept=".txt,text/plain" disabled><button id="mtLoad" disabled>MTファイルを点検・差分準備</button></div></details>
+  <details><summary>解析済みエクスポートJSONから作業一覧を作る（試験）</summary>
+    <p class="small muted">はてなブログの解析済みJSON（SIMS_HATENA_EXPORT_AUDIT_PROTOTYPE_V1、5MBまで）に対応。元MTファイルは上の直接点検欄を使用。WXRは未対応。ファイル内容はサーバーへ送信せず、現在の記事管理との完全一致のみを扱います。</p>
+    <div class="row"><input type="file" id="workFile" accept=".json,application/json" disabled><button id="workLoad" disabled>解析JSONを読み込む</button></div></details>
+  <p id="workError" class="message warning" hidden></p>
+  <section id="workSection" hidden>
+    <h2>次にする作業（確認候補）</h2><p id="workSource" class="muted"></p>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><strong id="workTotal">0</strong>確認する記事</div><div class="stat"><strong id="workPrepare">0</strong>限定差分の準備候補記事</div><div class="stat"><strong id="workLinks">0</strong>修正先候補があるリンク案件</div></div>
+    <p id="workSummary"></p><p id="workCategories" class="small muted"></p><p class="note">同じ記事の指摘はまとめています。まず現行本文・表示を確認。品質不良・修正必須・自動修正とは判定せず、記事や改善履歴は変更しません。</p>
+    <section id="mtPatchSection" hidden>
+      <h2>作成した限定差分（未承認）</h2><p id="mtSummary"></p><p id="mtPatchCount"></p>
+      <p class="note">HTMLを文字列として比較し、空見出し・対応する空目次親項目等の限定条件に一致した差分だけを準備しました。現在の編集本文・描画は未確認です。これは復元・インポート用のファイルではありません。</p>
+      <div class="scroll" style="max-height:420px"><table><thead><tr><th style="width:27%">記事</th><th>修正前・修正後を展開して確認</th><th style="width:20%">状態</th></tr></thead><tbody id="mtPatchRows"></tbody></table></div>
+      <div class="actions"><button id="mtSave" disabled>限定差分を保存（JSON）</button></div>
+    </section>
+    <details open><summary>記事ごとの作業一覧</summary><div class="row"><select id="workFilter"><option value="">全処置区分</option><option value="PREPARE">限定差分を準備</option><option value="LINK">リンクを確認</option><option value="EDITORIAL">本文・役割を確認</option><option value="VERIFY">取得・管理情報を確認</option></select><input id="workQuery" placeholder="記事ID・記事名・問題を検索"></div>
+    <p id="workCount" class="small muted"></p><div class="scroll" style="max-height:430px"><table><thead><tr><th style="width:30%">記事</th><th>確認内容と次にする作業</th><th style="width:20%">対応区分</th></tr></thead><tbody id="workRows"></tbody></table></div></details>
+    <details open><summary>同じリンク先のまとめて確認</summary><p id="workLinkInfo" class="small"></p><div class="scroll"><table><thead><tr><th>観測したリンク先</th><th>置換先の確認候補</th><th>判断材料</th></tr></thead><tbody id="workLinkRows"></tbody></table></div></details>
+    <details><summary>サイト全体・参考観測</summary><div id="workSiteTasks"></div><p id="workOptional" class="small"></p><p id="workUnknown" class="small"></p></details>
+    <div class="actions"><button id="workSave" disabled>作業一覧を保存（JSON）</button></div><hr>
+  </section>
   <section id="result" hidden>
     <h2>監査結果</h2><div class="stats"><div class="stat"><strong id="checked">0</strong>静的検査済み</div><div class="stat"><strong id="unknown">0</strong>未確認</div><div class="stat"><strong id="pending">0</strong>未実行・未選択</div><div class="stat"><strong id="links">0</strong>観測した記事間リンク</div></div>
     <p id="scope" class="small"></p><p class="note">Webブラウザーの描画・サイト全URL・意味的な記事品質・出典の真偽・AdSense審査は判定していません。</p>
@@ -35355,7 +35968,7 @@ function sbmSiteQualityAuditDialogHtml_(){
   </section>
   <div class="actions"><button id="save" disabled>結果を保存（JSON）</button><button onclick="google.script.host.close()">閉じる</button></div>
   <section id="exportBox" hidden><p class="small muted">ダウンロードされない場合は下の内容をコピーして保存できます。</p><textarea id="exportText" readonly></textarea><button id="copy">JSONをコピー</button></section>
-  <script>`+sbmSiteQualityAuditAggregate_.toString()+'\n('+sbmSiteQualityAuditDialogClient_.toString()+')();'+`</script></body></html>`;
+  <script>`+sbmSiteQualityAuditAggregate_.toString()+'\n'+sbmSiteQualityAuditWorkPlan_.toString()+'\n'+sbmSiteQualityAuditMtRead_.toString()+'\n('+sbmSiteQualityAuditDialogClient_.toString()+')();'+`</script></body></html>`;
   return html;
 }
 function sbmSiteQualityAuditOpen(){
