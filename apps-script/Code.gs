@@ -3,12 +3,12 @@
  * SIMS-Core Slim Edition for blog SEO improvement management.
  * End-user distribution file: paste this entire file into Code.gs/Code.js.
  *
- * Current version: 9.9.0-RC59
- * Release summary: RC59 adds browser-local Hatena MT export audit and unapproved exact HTML patch previews.
+ * Current version: 9.9.0-RC62
+ * Release summary: RC62 adds grouped dated internal-link HTTP evidence and approved editor-body patch previews.
  * Base: v9.6.9 complete repository.
  */
 
-const SBM_VERSION = '9.9.0-RC59';
+const SBM_VERSION = '9.9.0-RC62';
 // 過去の改修履歴はCHANGELOG.mdを正本とする。
 // 通常運用では詳細プロファイルを停止。再調査時だけ true にする。
 const SBM_DETAILED_PERFORMANCE_PROFILE = false;
@@ -34912,6 +34912,53 @@ function sbmSiteQualityAuditBatch(token, requested){
   }
   return {results:out,stop:false};
 }
+// Only exact one-year date-path pairs; never check arbitrary URLs or embedding suffixes.
+function sbmSiteQualityAuditLinkPair_(inv,old,id){
+  if(!inv||!inv.site||inv.site.prefix!=='/'||typeof old!=='string'||typeof id!=='string')return null;
+  const m=old.match(/^(https:\/\/[a-z0-9.-]+\/entry\/)(20\d\d)(\/\d{2}\/\d{2}\/\d{6})$/);
+  const p=sbmSiteQualityAuditAbs_(old);
+  if(!m||!p||p.origin!==inv.site.origin||p.key!==old||!sbmSiteQualityAuditSafePath_(p)||m[1]!==inv.site.origin+'/entry/')return null;
+  const candidate=m[1]+(Number(m[2])-1)+m[3],q=sbmSiteQualityAuditAbs_(candidate);
+  if(!q||!sbmSiteQualityAuditArticleUrl_(candidate,inv.site))return null;
+  // There must be no old URL (including aliases) in the full inventory, and exactly one READY destination.
+  if(inv.items.some(x=>x.key===old||x.alias===sbmSiteQualityAuditAlias_(p)||x.url===old))return null;
+  const found=inv.items.filter(x=>x.id===id),same=inv.items.filter(x=>x.url===candidate||x.key===candidate||x.alias===sbmSiteQualityAuditAlias_(q));
+  if(found.length!==1||same.length!==1||found[0]!==same[0]||found[0].status!=='READY'||found[0].url!==candidate)return null;
+  return {old,item:found[0],candidate};
+}
+// Administrator-only, one pair per RPC, at most two ordinary same-site GETs. No redirects or body returned.
+function sbmSiteQualityAuditLinkCheck(token,old,id){
+  const inv=sbmSiteQualityAuditInventory();
+  if(token!==inv.token)throw new Error('記事管理・サイト設定が変わりました。対象を再読込してください。');
+  const pair=sbmSiteQualityAuditLinkPair_(inv,old,id);
+  if(!pair)throw new Error('旧URLと候補先を安全な年違いの一意の登録記事として確認できません。');
+  const out={oldUrl:old,candidateId:id,candidateUrl:pair.candidate,inventoryFingerprint:inv.token,checkedAt:new Date().toISOString(),
+    oldHttp:null,targetHttp:null,targetCanonical:false,targetBody:false,targetTitle:null,eligible:false,stop:false,reason:''};
+  const a=sbmSiteQualityAuditFetch_(old);out.oldHttp=a.http;
+  const degraded=f=>f.http===null||f.http===429||f.http===503;
+  if(degraded(a)){out.stop=true;out.reason='旧URL取得で通信・負荷の問題が発生。確認を停止しました。';return out;}
+  if(![404,410].includes(a.http)){out.reason='旧URLは404/410ではありません。リダイレクト・正常応答・その他の状態を自動置換しません。';return out;}
+  const f=sbmSiteQualityAuditFetch_(pair.candidate);out.targetHttp=f.http;
+  if(degraded(f)){out.stop=true;out.reason='候補先取得で通信・負荷の問題が発生。確認を停止しました。';return out;}
+  if(!f.ok){out.reason='候補先でHTTP 200のHTMLを確認できません。';return out;}
+  const parsed=sbmSiteQualityAuditTokens_(f.html),base=sbmSiteQualityAuditAbs_(pair.candidate);
+  if(parsed.ok){
+    const canonical=parsed.tokens.filter(t=>t.type==='start'&&t.tag==='link'&&String(t.a.rel||'').toLowerCase().split(/\s+/).includes('canonical')&&t.a.href);
+    out.targetCanonical=canonical.length===1&&canonical[0].a.href===pair.candidate;
+    const v=sbmSiteQualityAuditAnalyze_(f.html,pair.item);
+    out.targetBody=v.status==='CHECKED';
+    const titleStarts=parsed.tokens.map((t,i)=>({t,i})).filter(x=>x.t.type==='start'&&x.t.tag==='title');
+    if(titleStarts.length===1){
+      const i=titleStarts[0].i,j=sbmSiteQualityAuditEnd_(parsed.tokens,i);
+      if(j>i)out.targetTitle=sbmSiteQualityAuditText_(parsed.tokens.slice(i+1,j).filter(t=>t.type==='text').map(t=>t.text).join(' ')).slice(0,250)||null;
+    }
+    if(!out.targetTitle&&v.metrics&&v.metrics.publicH1)out.targetTitle=v.metrics.publicH1.candidate||null;
+  }
+  out.eligible=out.targetCanonical&&out.targetBody;
+  out.reason=out.eligible?'旧URLの404/410、候補先200・自己canonical・本文範囲を観測。リンク文言と行き先の意図を管理者が確認してください。':'候補先の自己canonicalまたは本文範囲を確認できず、置換承認候補にしません。';
+  return out;
+}
+
 function sbmSiteQualityAuditFoundationUrl_(p,site,kind){
   if(!p||p.scheme!=='https'||p.host!==site.host||p.query||p.fragment||!sbmSiteQualityAuditSafePath_(p)||!p.path.startsWith(site.prefix))return false;
   // Only ordinary fixed-page slugs under the configured site. Unknown/numeric/encoded
@@ -35129,7 +35176,7 @@ function sbmSiteQualityAuditAggregate_(inventory,selected,results,home){
   step('SAME_STRUCTURE_REVIEW','同一見出し構成の確認候補',groups(shapes).length,'同一構造は不良ではない。記事固有の判断基準・具体例・読者価値を確認する。','組');
   step('SIMILAR_STRUCTURE_REVIEW','類似見出し構成の確認候補',nearPairCount,'同じ記事が複数ペアに入る。すべてのペアを修正する必要はなく、類似傾向を代表記事から確認する。','ペア');
   step('EXACT_TEXT_OR_TITLE_REVIEW','同一本文・見出し列・タイトルの確認候補',groups(bodies).length+groups(headings).length+groups(titles).length,'重複や役割を本文で確認する。一致グループ数の合計（重なる場合あり）。','組');
-  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.2.0',release:'9.9.0-RC59',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
+  return {format:'SIMS_SITE_QUALITY_AUDIT_V1',reportVersion:'1.2.0',release:'9.9.0-RC62',source:'PUBLIC_STATIC_HTML_FROM_REGISTERED_ARTICLES',foundationSource:'BOUNDED_HTTP_RESPONSES_FROM_CONFIGURED_HOME_LINKS',site:inventory.site,
     inventoryReadAt:inventory.checkedAt,finishedAt:new Date().toISOString(),
     coverage:{inventory:items.length,ready:inventory.ready,selected:selectedIds.size,checked:checked.length,failed:results.length-checked.length,
       pending:countStatus('PENDING'),notSelected:countStatus('NOT_SELECTED'),excluded:countStatus('EXCLUDED'),inventoryNotChecked:items.filter(x=>x.status==='NOT_CHECKED').length,
@@ -35212,12 +35259,12 @@ function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
     p.items.set(k,{code,category:r[0],label:r[1],action:r[2],observation,detail:String(detail||'').slice(0,1000),target:String(target||'').slice(0,4096),occurrences:1});
     return p;
   }
-  function groupedLink(p,href,kind){
+  function groupedLink(p,href,kind,anchor){
     // Only exact, site-scope, absolute URLs are grouped. Relative/foreign/ambiguous links remain article-specific.
     if(!p||!within(href)||/[?#]/.test(href))return;
     const key=href;let g=links.get(key);
-    if(!g){g={observedUrl:href,sourceArticleIds:new Set(),occurrences:0,kinds:new Set()};links.set(key,g);}
-    g.sourceArticleIds.add(p.id);g.occurrences++;g.kinds.add(kind);
+    if(!g){g={observedUrl:href,sourceArticleIds:new Set(),occurrences:0,kinds:new Set(),anchorObservations:[]};links.set(key,g);}
+    g.sourceArticleIds.add(p.id);g.occurrences++;g.kinds.add(kind);if(g.anchorObservations.length<100)g.anchorObservations.push({articleId:p.id,anchor:typeof anchor==='string'?anchor.slice(0,300):''});
   }
   const siteTasks=[];
   let coverage={},reference={};
@@ -35246,7 +35293,7 @@ function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
       if(optionalCodes.has(f.category)){if(activeItem(f.url))opt(f);else{unmatched.add(f.url);skippedFindings++;}continue;}
       const code=Object.prototype.hasOwnProperty.call(alias,f.category)?alias[f.category]:f.category;
       const p=action(f.url,undefined,code,'提供された解析JSONの観測（現在の本文は未確認）',f.href||'',f.detail+(f.anchor?'／リンク文言：'+String(f.anchor).slice(0,300):''));
-      if(code==='INTERNAL_TARGET_NOT_IN_INVENTORY'||code==='HATENA_EMBED_SUFFIX_REVIEW')groupedLink(p,f.href||'',code);
+      if(code==='INTERNAL_TARGET_NOT_IN_INVENTORY'||code==='HATENA_EMBED_SUFFIX_REVIEW')groupedLink(p,f.href||'',code,f.anchor);
     }
     reference={optionalObservations:Array.from(optional.values()).map(x=>({code:x.code,occurrences:x.count,articles:x.urls.size})),optionalArticleCount:optionalArticles.size};
     siteTasks.push({label:'エクスポートと現在の記事を照合',action:'対象外・未登録・照合不能の記事は処置候補から除外。現在の本文と実際の表示を確認してから作業する。'});
@@ -35302,7 +35349,7 @@ function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
       else if(options.length>1)basis='複数の候補が一致。自動選択せず本文で判断する。';
     }else basis='現在の台帳または解析記事一覧に元のURLが存在。置換候補は設定しない。';
     linkGroups.push({observedUrl:old,occurrences:g.occurrences,sourceArticleIds:Array.from(g.sourceArticleIds).sort(),kind:Array.from(g.kinds).sort(),
-      candidate:candidate?{id:candidate.id,url:candidate.url,title:candidate.title}:null,basis,decision:'REVIEW_REQUIRED'});
+      candidate:candidate?{id:candidate.id,url:candidate.url,title:candidate.title}:null,basis,anchorObservations:g.anchorObservations,anchorObservationsComplete:g.anchorObservations.length===g.occurrences,decision:'REVIEW_REQUIRED'});
   }
   linkGroups.sort((a,b)=>Number(!!b.candidate)-Number(!!a.candidate)||b.occurrences-a.occurrences||a.observedUrl.localeCompare(b.observedUrl));
   const order=['PREPARE','LINK','EDITORIAL','VERIFY'], groupCounts={PREPARE:0,LINK:0,EDITORIAL:0,VERIFY:0};
@@ -35311,7 +35358,7 @@ function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
     for(const g of categories)groupCounts[g]++;
     return {id:p.id,url:p.url,title:p.title,categories,priority:order.indexOf(categories[0])+1,items:Array.from(p.items.values()).sort((a,b)=>order.indexOf(a.category)-order.indexOf(b.category)),decision:'REVIEW_REQUIRED'};
   }).sort((a,b)=>a.priority-b.priority||a.id.localeCompare(b.id));
-  return {format:'SIMS_SITE_QUALITY_WORK_PLAN_V1',version:'1.0.0',release:'9.9.0-RC59',source:mode,site:inventory.site.url,
+  return {format:'SIMS_SITE_QUALITY_WORK_PLAN_V1',version:'1.0.0',release:'9.9.0-RC62',source:mode,site:inventory.site.url,
     inventoryReadAt:inventory.checkedAt,inventoryFingerprint:inventory.token,providedSourceFileSha256:imported&&typeof source.meta.file_sha256==='string'&&/^[a-f0-9]{64}$/i.test(source.meta.file_sha256)?source.meta.file_sha256:null,sourceCoverage:coverage,actionArticleCount:articles.length,groupCounts,labels,articles,linkGroups,siteTasks,reference,
     skippedFindings,unmatchedArticleCount:unmatched.size,unrecognizedFindings:unrecognized,
     limitations:['作業候補であり、自動修正・承認確定・品質採点・AdSense合否判定はしない。','区分は重複する。記事件数の合計は異なる場合がある。','候補URLは台帳・解析一覧の完全一致を照合しただけで、HTTP応答や本文の意味、最新状態は未確認。','解析ファイル内の修正差分や承認情報は利用せず、内容はブラウザー内でのみ処理する。']};
@@ -35319,6 +35366,167 @@ function sbmSiteQualityAuditWorkPlan_(inventory,source,mode){
 
 // RC59: browser-local MT audit + narrowly scoped, unapproved exact replacements.
 // No DOM parsing, HTML rendering, URL fetching, or content write operation.
+function sbmSiteQualityAuditHtmlKernel_(){
+  const decode=s=>String(s||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(all,k)=>{
+    const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0'};
+    if(k[0]!=='#')return named[k.toLowerCase()]||all;
+    const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1));
+    return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):all;
+  });
+  const norm=s=>decode(s).replace(/\s+/g,' ').trim();
+  // Token offsets use JS UTF-16 code units. No detached DOM or rendering of untrusted HTML.
+  function tokenize(s){
+    if(s.length>1500000)return null;
+    const t=[],literal=new Set(['script','style','template','noscript','iframe','svg','canvas','textarea','title','xmp','object']);
+    const re=/<!--[\s\S]*?-->|<![^>]*>|<\?[^>]*\?>|<\/?[a-zA-Z][a-zA-Z\d:_-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
+    let last=0,m;
+    function appendText(a,b){
+      if(b>a){const v=s.slice(a,b);if(/<!--|<\/?[a-zA-Z]/.test(v))return false;t.push({type:'text',text:v,at:a,end:b});}
+      return true;
+    }
+    while((m=re.exec(s))){
+      if(t.length>=35000||!appendText(last,m.index))return null;
+      const raw=m[0],at=m.index;last=re.lastIndex;
+      if(raw.startsWith('<!--')||raw.startsWith('<!')||raw.startsWith('<?')){t.push({type:'other',at,end:last,raw});continue;}
+      const q=raw.match(/^<(\/?)([a-zA-Z][a-zA-Z\d:_-]*)([\s\S]*?)>$/),tag=q[2].toLowerCase();
+      if(q[1]){t.push({type:'end',tag,at,end:last,raw});continue;}
+      const a=Object.create(null), attrs=/([^\s=\/>"\']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+      let v,duplicate=false;while((v=attrs.exec(q[3]))){
+        const k=v[1].toLowerCase();if(Object.prototype.hasOwnProperty.call(a,k)){duplicate=true;continue;}
+        a[k]=decode(v[2]!==undefined?v[2]:v[3]!==undefined?v[3]:v[4]!==undefined?v[4]:'');
+      }
+      t.push({type:'start',tag,a,at,end:last,raw,duplicate});
+      if(literal.has(tag)){
+        const close=new RegExp('<\\/'+tag+'\\s*>','ig');close.lastIndex=last;const z=close.exec(s);
+        if(!z||(tag==='template'&&/<template\b/i.test(s.slice(last,z.index))))return null;
+        last=re.lastIndex=close.lastIndex;t.push({type:'end',tag,at:z.index,end:last,raw:z[0]});
+      }
+    }
+    if(!appendText(last,s.length)||t.length>35000)return null;
+    return t;
+  }
+  function endOf(t,i){
+    let depth=1;const tag=t[i].tag;
+    for(let j=i+1;j<t.length;j++)if(t[j].tag===tag){if(t[j].type==='start')depth++;else if(t[j].type==='end'&&--depth===0)return j;}
+    return -1;
+  }
+  function visible(t,a=0,b=t.length){
+    let s='';for(let i=a;i<b;i++){const x=t[i];if(x.type==='text')s+=' '+x.text;else if(x.type==='start'&&x.tag==='img'&&x.a.alt)s+=' '+x.a.alt;}
+    return norm(s);
+  }
+  function analyze(r){
+    const s=r.body+(r.extended?'\n'+r.sections['EXTENDED BODY']:''),t=tokenize(s);
+    if(!t||t.some(x=>x.type==='start'&&x.tag==='base'))return null;
+    const heads=[],targets=new Map(),anchors=[],img=[];
+    let unsupported=false;
+    for(let i=0;i<t.length;i++){
+      const x=t[i];if(x.type!=='start')continue;
+      if(x.duplicate)unsupported=true;
+      if(x.a.id){if(!targets.has(x.a.id))targets.set(x.a.id,[]);targets.get(x.a.id).push(i);}
+      if(x.tag==='a'&&x.a.name&&!targets.has(x.a.name))targets.set(x.a.name,[]);
+      if(/^h[1-6]$/.test(x.tag)){
+        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&/^h[1-6]$/.test(y.tag))){unsupported=true;continue;}
+        heads.push({i,j,level:Number(x.tag[1]),text:visible(t,i+1,j),id:x.a.id||''});
+      }
+      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href')){
+        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&y.tag==='a')){unsupported=true;continue;}
+        const href=x.a.href.trim(),anchor=visible(t,i+1,j).slice(0,300);
+        let u=null;
+        if(href&&!/[\u0000-\u0020\u007f\\]/.test(href)&&href.length<=4096){try{u=new URL(href,r.url);}catch(e){}}
+        anchors.push({href,anchor,u,i,j});
+      }
+      if(x.tag==='img')img.push(x);
+    }
+    return {t,heads,targets,anchors,img,unsupported,text:visible(t)};
+  }
+  function fingerprint(t){
+    const ids=[],hrefs=[],media=[],headings=[];
+    for(let i=0;i<t.length;i++){
+      const x=t[i];if(x.type!=='start')continue;
+      if(x.a.id)ids.push(x.a.id);
+      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href'))hrefs.push(x.a.href);
+      if(['img','iframe','table','script','style','object','video','audio','source'].includes(x.tag))media.push(x.raw);
+      if(/^h[1-6]$/.test(x.tag)){const j=endOf(t,i);if(j<0)return null;const h=visible(t,i+1,j);if(h)headings.push(x.tag+' '+h);}
+    }
+    return {text:visible(t),ids,hrefs,media,headings};
+  }
+  function prepare(r,a,editorH1Only=false){
+    if(r.extended||a.unsupported)return null;
+    const t=a.t,s=r.body,edits=[];
+    const rawAt=(i,j)=>s.slice(t[i].at,t[j].end);
+    const singleRaw=(v,at)=>v.length>0&&s.indexOf(v)===at&&s.lastIndexOf(v)===at;
+    const ws=x=>x.type==='text'&&!norm(x.text);
+    function next(i){while(i<t.length&&ws(t[i]))i++;return i;}
+    function add(start,end,replacement,reason){const expected=s.slice(start,end);if(!singleRaw(expected,start))return false;edits.push({start,end,expected,replacement,reason});return true;}
+    // Pattern A: leading literal empty H1 and exactly one empty root TOC item.
+    // The nested TOC is promoted intact. No guessing or deleting its children.
+    const h=a.heads.find(x=>x.level===1&&!x.text&&t[x.i].at===0);
+    const toc=t.map((x,i)=>({x,i})).filter(y=>y.x.type==='start'&&y.x.tag==='ul'&&y.x.a.class==='table-of-contents');
+    if(h&&rawAt(h.i,h.j).match(/^<h1 id="">(?:\s|&nbsp;|&#160;)*<\/h1>$/)&&toc.length===1){
+      const i=toc[0].i,j=endOf(t,i),li=next(i+1),link=next(li+1);
+      if(j>i&&t[i].raw==='<ul class="table-of-contents">'&&t[li]&&t[li].raw==='<li>'&&t[link]&&t[link].raw==='<a href="#">'){
+        const closeA=endOf(t,link),nested=closeA>=0?next(closeA+1):-1;
+        if(closeA>link&&t.slice(link+1,closeA).every(ws)&&nested>=0&&t[nested]&&t[nested].raw==='<ul>'){
+          const j2=endOf(t,nested),closeLi=j2>=0?next(j2+1):-1;
+          if(j2>nested&&closeLi>=0&&t[closeLi]&&t[closeLi].raw==='</li>'&&next(closeLi+1)===j&&t[j].raw==='</ul>'&&
+             t.slice(nested+1,j2).some(x=>x.type==='start'&&x.tag==='a'&&x.a.href&&x.a.href!=='#')){
+            if(add(t[h.i].at,t[h.j].end,'','空の先頭H1を除去')&&!add(t[i].at,t[j].end,t[i].raw+s.slice(t[nested].end,t[j2].at)+t[j].raw,'空の目次親項目を除去し子項目を保持'))edits.length=0;
+          }
+        }
+      }
+    }
+    // Editor-only: a literal empty initial H1 without static TOC. Do not invent or alter a generated TOC.
+    let editorOnly=false;
+    if(editorH1Only&&!edits.length&&toc.length===0){
+      const h0=a.heads.find(x=>x.level===1&&!x.text&&t.slice(0,x.i).every(ws));
+      if(h0&&/^<h1(?: id="")?>(?:\s|&nbsp;|&#160;)*<\/h1>$/.test(rawAt(h0.i,h0.j))){
+        editorOnly=add(t[h0.i].at,t[h0.j].end,'','編集本文の先頭の空H1だけを除去（静的目次なし）');
+      }
+    }
+    // Pattern B: trailing empty heading with an ASCII ID also used in exactly one meaningful heading.
+    // Only literal id/class attributes; no child nodes, script, or guessed alternate ID.
+    if(!edits.length){
+      for(const h of a.heads){
+        if(h.text||h.level===1||!/^[A-Za-z0-9_-]+$/.test(h.id)||s.slice(t[h.j].end).trim()||
+           (a.targets.get(h.id)||[]).length!==2||!a.heads.some(x=>x!==h&&x.id===h.id&&x.text&&x.i<h.i))continue;
+        const x=t[h.i],body=t.slice(h.i+1,h.j);
+        if(!/^<h[2-6]\s+id="[^"]+"(?:\s+class="[^"]*")?\s*>$/.test(x.raw)||!body.every(ws))continue;
+        add(x.at,t[h.j].end,'','末尾の空見出しのみ除去（有効な同一IDの見出しを保持）');break;
+      }
+    }
+    if(!edits.length)return null;
+    edits.sort((a,b)=>a.start-b.start);
+    if(edits.some((x,i)=>i&&edits[i-1].end>x.start))return null;
+    let after=s;
+    for(const x of edits.slice().reverse()){if(after.slice(x.start,x.end)!==x.expected)return null;after=after.slice(0,x.start)+x.replacement+after.slice(x.end);}
+    const rt=tokenize(after),before=fingerprint(t);if(!rt||!before)return null;
+    const aft=fingerprint(rt);if(!aft)return null;
+    const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+    const keptIds=Array.from(new Set(before.ids)).sort(),afterIds=Array.from(new Set(aft.ids)).sort();
+    if(before.text!==aft.text||!eq(before.headings,aft.headings)||!eq(before.media,aft.media)||!eq(keptIds,afterIds))return null;
+    if(edits.length===2){
+      if(!eq(before.ids,aft.ids)||before.hrefs.length!==aft.hrefs.length+1||!before.hrefs.some((v,i)=>v==='#'&&eq(before.hrefs.slice(0,i).concat(before.hrefs.slice(i+1)),aft.hrefs)))return null;
+    }else if(editorOnly){
+      if(!eq(before.ids,aft.ids)||!eq(before.hrefs,aft.hrefs))return null;
+    }else if(!eq(before.hrefs,aft.hrefs)||before.ids.length!==aft.ids.length+1||!before.ids.some((v,i)=>eq(before.ids.slice(0,i).concat(before.ids.slice(i+1)),aft.ids)))return null;
+    return {edits,after};
+  }
+  // Content correspondence only; never an assertion of live editor identity or permission.
+  // Ignore only a single static Hatena TOC and standalone TOC marker. Do not normalize patch offsets.
+  function identity(a){
+    if(!a||a.unsupported||a.t.some(x=>(x.type==='start'&&['html','head','body','base'].includes(x.tag))||(x.type==='other'&&/^<!doctype\b/i.test(x.raw))))return null;
+    const t=a.t,tocs=[];
+    for(let i=0;i<t.length;i++)if(t[i].type==='start'&&t[i].tag==='ul'&&t[i].a.class==='table-of-contents')tocs.push(i);
+    if(tocs.length>1)return null;
+    const start=tocs.length?tocs[0]:-1,end=start>=0?endOf(t,start):-1;
+    if(start>=0&&end<0)return null;
+    const kept=t.filter((x,i)=>(start<0||i<start||i>end)&&!(x.type==='text'&&x.text.trim()==='[:contents]'));
+    const text=visible(kept).replace(/\s+/g,'');
+    return text||null;
+  }
+  return {analyze,prepare,identity};
+}
+
 async function sbmSiteQualityAuditMtRead_(inventory,filename,buffer){
   const MAX=32*1024*1024, MAX_RECORDS=5000, MAX_FINDINGS=20000;
   if(!inventory||!inventory.site||!Array.isArray(inventory.items)||inventory.site.prefix!=='/'||
@@ -35381,146 +35589,13 @@ async function sbmSiteQualityAuditMtRead_(inventory,filename,buffer){
   if(!ready.size||!records.some(r=>ready.has(r.url)&&ready.get(r.url).title===r.title))throw new Error('現在の記事台帳にURL・タイトルが一致する公開記事がありません。同じブログのデータか確認してください。');
   const findings=[],byTarget=new Map(),edges=new Set(),ins=new Set(),outs=new Set(),titles=new Map(),texts=new Map(),patches=[];
   let checked=0,notChecked=0;
-  const decode=s=>String(s||'').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(all,k)=>{
-    const named={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:'\u00a0'};
-    if(k[0]!=='#')return named[k.toLowerCase()]||all;
-    const n=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):Number(k.slice(1));
-    return n>0&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):all;
-  });
-  const norm=s=>decode(s).replace(/\s+/g,' ').trim();
   function f(r,category,detail,extra){
     if(findings.length>=MAX_FINDINGS)throw new Error('指摘20000件の処理上限に達しました。完全な結果は作成しません。');
     findings.push(Object.assign({category,url:r.url,detail:String(detail||'').slice(0,1000)},extra||{}));
   }
-  // Token offsets use JS UTF-16 code units. No detached DOM or rendering of untrusted HTML.
-  function tokenize(s){
-    if(s.length>1500000)return null;
-    const t=[],literal=new Set(['script','style','template','noscript','iframe','svg','canvas','textarea','title','xmp','object']);
-    const re=/<!--[\s\S]*?-->|<![^>]*>|<\?[^>]*\?>|<\/?[a-zA-Z][a-zA-Z\d:_-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/g;
-    let last=0,m;
-    function appendText(a,b){
-      if(b>a){const v=s.slice(a,b);if(/<!--|<\/?[a-zA-Z]/.test(v))return false;t.push({type:'text',text:v,at:a,end:b});}
-      return true;
-    }
-    while((m=re.exec(s))){
-      if(t.length>=35000||!appendText(last,m.index))return null;
-      const raw=m[0],at=m.index;last=re.lastIndex;
-      if(raw.startsWith('<!--')||raw.startsWith('<!')||raw.startsWith('<?')){t.push({type:'other',at,end:last,raw});continue;}
-      const q=raw.match(/^<(\/?)([a-zA-Z][a-zA-Z\d:_-]*)([\s\S]*?)>$/),tag=q[2].toLowerCase();
-      if(q[1]){t.push({type:'end',tag,at,end:last,raw});continue;}
-      const a=Object.create(null), attrs=/([^\s=\/>"\']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-      let v,duplicate=false;while((v=attrs.exec(q[3]))){
-        const k=v[1].toLowerCase();if(Object.prototype.hasOwnProperty.call(a,k)){duplicate=true;continue;}
-        a[k]=decode(v[2]!==undefined?v[2]:v[3]!==undefined?v[3]:v[4]!==undefined?v[4]:'');
-      }
-      t.push({type:'start',tag,a,at,end:last,raw,duplicate});
-      if(literal.has(tag)){
-        const close=new RegExp('<\\/'+tag+'\\s*>','ig');close.lastIndex=last;const z=close.exec(s);
-        if(!z||(tag==='template'&&/<template\b/i.test(s.slice(last,z.index))))return null;
-        last=re.lastIndex=close.lastIndex;t.push({type:'end',tag,at:z.index,end:last,raw:z[0]});
-      }
-    }
-    if(!appendText(last,s.length)||t.length>35000)return null;
-    return t;
-  }
-  function endOf(t,i){
-    let depth=1;const tag=t[i].tag;
-    for(let j=i+1;j<t.length;j++)if(t[j].tag===tag){if(t[j].type==='start')depth++;else if(t[j].type==='end'&&--depth===0)return j;}
-    return -1;
-  }
-  function visible(t,a=0,b=t.length){
-    let s='';for(let i=a;i<b;i++){const x=t[i];if(x.type==='text')s+=' '+x.text;else if(x.type==='start'&&x.tag==='img'&&x.a.alt)s+=' '+x.a.alt;}
-    return norm(s);
-  }
-  const frag=s=>{try{return decodeURIComponent(s);}catch(e){return s;}};
-  function analyze(r){
-    const s=r.body+(r.extended?'\n'+r.sections['EXTENDED BODY']:''),t=tokenize(s);
-    if(!t||t.some(x=>x.type==='start'&&x.tag==='base'))return null;
-    const heads=[],targets=new Map(),anchors=[],img=[];
-    let unsupported=false;
-    for(let i=0;i<t.length;i++){
-      const x=t[i];if(x.type!=='start')continue;
-      if(x.duplicate)unsupported=true;
-      if(x.a.id){if(!targets.has(x.a.id))targets.set(x.a.id,[]);targets.get(x.a.id).push(i);}
-      if(x.tag==='a'&&x.a.name&&!targets.has(x.a.name))targets.set(x.a.name,[]);
-      if(/^h[1-6]$/.test(x.tag)){
-        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&/^h[1-6]$/.test(y.tag))){unsupported=true;continue;}
-        heads.push({i,j,level:Number(x.tag[1]),text:visible(t,i+1,j),id:x.a.id||''});
-      }
-      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href')){
-        const j=endOf(t,i);if(j<0||t.slice(i+1,j).some(y=>y.type==='start'&&y.tag==='a')){unsupported=true;continue;}
-        const href=x.a.href.trim(),anchor=visible(t,i+1,j).slice(0,300);
-        let u=null;
-        if(href&&!/[\u0000-\u0020\u007f\\]/.test(href)&&href.length<=4096){try{u=new URL(href,r.url);}catch(e){}}
-        anchors.push({href,anchor,u});
-      }
-      if(x.tag==='img')img.push(x);
-    }
-    return {t,heads,targets,anchors,img,unsupported,text:visible(t)};
-  }
   function group(m,k,r){if(k){if(!m.has(k))m.set(k,[]);m.get(k).push(r);}}
-  function fingerprint(t){
-    const ids=[],hrefs=[],media=[],headings=[];
-    for(let i=0;i<t.length;i++){
-      const x=t[i];if(x.type!=='start')continue;
-      if(x.a.id)ids.push(x.a.id);
-      if(x.tag==='a'&&Object.prototype.hasOwnProperty.call(x.a,'href'))hrefs.push(x.a.href);
-      if(['img','iframe','table','script','style','object','video','audio','source'].includes(x.tag))media.push(x.raw);
-      if(/^h[1-6]$/.test(x.tag)){const j=endOf(t,i);if(j<0)return null;const h=visible(t,i+1,j);if(h)headings.push(x.tag+' '+h);}
-    }
-    return {text:visible(t),ids,hrefs,media,headings};
-  }
-  function prepare(r,a){
-    if(r.extended||a.unsupported||!ready.has(r.url))return null;
-    const t=a.t,s=r.body,edits=[];
-    const rawAt=(i,j)=>s.slice(t[i].at,t[j].end);
-    const singleRaw=(v,at)=>v.length>0&&s.indexOf(v)===at&&s.lastIndexOf(v)===at;
-    const ws=x=>x.type==='text'&&!norm(x.text);
-    function next(i){while(i<t.length&&ws(t[i]))i++;return i;}
-    function add(start,end,replacement,reason){const expected=s.slice(start,end);if(!singleRaw(expected,start))return false;edits.push({start,end,expected,replacement,reason});return true;}
-    // Pattern A: leading literal empty H1 and exactly one empty root TOC item.
-    // The nested TOC is promoted intact. No guessing or deleting its children.
-    const h=a.heads.find(x=>x.level===1&&!x.text&&t[x.i].at===0);
-    const toc=t.map((x,i)=>({x,i})).filter(y=>y.x.type==='start'&&y.x.tag==='ul'&&y.x.a.class==='table-of-contents');
-    if(h&&rawAt(h.i,h.j).match(/^<h1 id="">(?:\s|&nbsp;|&#160;)*<\/h1>$/)&&toc.length===1){
-      const i=toc[0].i,j=endOf(t,i),li=next(i+1),link=next(li+1);
-      if(j>i&&t[i].raw==='<ul class="table-of-contents">'&&t[li]&&t[li].raw==='<li>'&&t[link]&&t[link].raw==='<a href="#">'){
-        const closeA=endOf(t,link),nested=closeA>=0?next(closeA+1):-1;
-        if(closeA>link&&t.slice(link+1,closeA).every(ws)&&nested>=0&&t[nested]&&t[nested].raw==='<ul>'){
-          const j2=endOf(t,nested),closeLi=j2>=0?next(j2+1):-1;
-          if(j2>nested&&closeLi>=0&&t[closeLi]&&t[closeLi].raw==='</li>'&&next(closeLi+1)===j&&t[j].raw==='</ul>'&&
-             t.slice(nested+1,j2).some(x=>x.type==='start'&&x.tag==='a'&&x.a.href&&x.a.href!=='#')){
-            if(add(t[h.i].at,t[h.j].end,'','空の先頭H1を除去')&&!add(t[i].at,t[j].end,t[i].raw+s.slice(t[nested].end,t[j2].at)+t[j].raw,'空の目次親項目を除去し子項目を保持'))edits.length=0;
-          }
-        }
-      }
-    }
-    // Pattern B: trailing empty heading with an ASCII ID also used in exactly one meaningful heading.
-    // Only literal id/class attributes; no child nodes, script, or guessed alternate ID.
-    if(!edits.length){
-      for(const h of a.heads){
-        if(h.text||h.level===1||!/^[A-Za-z0-9_-]+$/.test(h.id)||s.slice(t[h.j].end).trim()||
-           (a.targets.get(h.id)||[]).length!==2||!a.heads.some(x=>x!==h&&x.id===h.id&&x.text&&x.i<h.i))continue;
-        const x=t[h.i],body=t.slice(h.i+1,h.j);
-        if(!/^<h[2-6]\s+id="[^"]+"(?:\s+class="[^"]*")?\s*>$/.test(x.raw)||!body.every(ws))continue;
-        add(x.at,t[h.j].end,'','末尾の空見出しのみ除去（有効な同一IDの見出しを保持）');break;
-      }
-    }
-    if(!edits.length)return null;
-    edits.sort((a,b)=>a.start-b.start);
-    if(edits.some((x,i)=>i&&edits[i-1].end>x.start))return null;
-    let after=s;
-    for(const x of edits.slice().reverse()){if(after.slice(x.start,x.end)!==x.expected)return null;after=after.slice(0,x.start)+x.replacement+after.slice(x.end);}
-    const rt=tokenize(after),before=fingerprint(t);if(!rt||!before)return null;
-    const aft=fingerprint(rt);if(!aft)return null;
-    const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
-    const keptIds=Array.from(new Set(before.ids)).sort(),afterIds=Array.from(new Set(aft.ids)).sort();
-    if(before.text!==aft.text||!eq(before.headings,aft.headings)||!eq(before.media,aft.media)||!eq(keptIds,afterIds))return null;
-    if(edits.length===2){
-      if(!eq(before.ids,aft.ids)||before.hrefs.length!==aft.hrefs.length+1||!before.hrefs.some((v,i)=>v==='#'&&eq(before.hrefs.slice(0,i).concat(before.hrefs.slice(i+1)),aft.hrefs)))return null;
-    }else if(!eq(before.hrefs,aft.hrefs)||before.ids.length!==aft.ids.length+1||!before.ids.some((v,i)=>eq(before.ids.slice(0,i).concat(before.ids.slice(i+1)),aft.ids)))return null;
-    return {edits,after};
-  }
+  const {analyze,prepare,identity}=sbmSiteQualityAuditHtmlKernel_();
+  const frag=s=>{try{return decodeURIComponent(s);}catch(e){return s;}};
   // Analyze public records only. The draft body is not returned to the client plan/diff.
   for(const r of records){
     group(titles,r.title.trim().replace(/\s+/g,' '),r);
@@ -35543,11 +35618,11 @@ async function sbmSiteQualityAuditMtRead_(inventory,filename,buffer){
     for(const [k,n] of hcount)if(n>1)f(r,'REPEATED_HEADING',k);
     for(const [id,loc] of a.targets)if(loc.length>1)f(r,'DUPLICATE_ID',id);
     for(const x of a.img){if(!Object.prototype.hasOwnProperty.call(x.a,'alt'))f(r,'IMG_ALT_ABSENT','alt属性なし');else if(!x.a.alt)f(r,'IMG_ALT_EMPTY','alt属性が空');}
-    const prep=prepare(r,a);
+    const prep=ready.has(r.url)?prepare(r,a):null;
     if(prep){
-      const item=ready.get(r.url);
+      const item=ready.get(r.url),signature=identity(a);
       patches.push({articleId:item.id,url:r.url,title:item.title,exportTitle:r.title,section:'BODY',bodySha256:await shaText(r.body),proposedBodySha256:await shaText(prep.after),
-        operations:prep.edits,decision:'UNAPPROVED',verification:'EXPORT_SNAPSHOT_ONLY',checks:['非空見出し・本文文字列維持','画像・埋め込み・表等の開始タグ維持','非空の参照先ID集合維持','リンク順序維持（空の目次リンクのみ除く）','元文字列の一意一致と非重複差分']});
+        operations:prep.edits,editorIdentityVersion:'VISIBLE_TEXT_WITHOUT_TOC_V1',editorIdentitySha256:signature?await shaText(signature):null,decision:'UNAPPROVED',verification:'EXPORT_SNAPSHOT_ONLY',checks:['非空見出し・本文文字列維持','画像・埋め込み・表等の開始タグ維持','非空の参照先ID集合維持','リンク順序維持（空の目次リンクのみ除く）','元文字列の一意一致と非重複差分']});
     }
   }
   for(const r of records){
@@ -35583,16 +35658,155 @@ async function sbmSiteQualityAuditMtRead_(inventory,filename,buffer){
   for(const [map,code] of [[titles,'EXACT_TITLE_DUPLICATE'],[texts,'EXACT_BODY_TEXT_DUPLICATE']])for(const g of map.values())if(g.length>1)for(const r of g)f(r,code,'完全一致候補（記事の役割は未判定）');
   const analysis={format:'SIMS_HATENA_EXPORT_AUDIT_PROTOTYPE_V1',meta:{file_sha256:fileSha,file_name:filename,record_count:records.length+drafts,published_count:records.length,draft_count:drafts,html_checked:checked,html_not_checked:notChecked,link_edges:edges.size},
     inventory:records.map(r=>({url:r.url,title:r.title})),findings};
-  const diff={format:'SIMS_HATENA_EXPORT_PATCH_PREVIEW_V1',release:'9.9.0-RC59',site:inventory.site.url,inventoryFingerprint:inventory.token,sourceFileName:filename,sourceFileSha256:fileSha,
+  const diff={format:'SIMS_HATENA_EXPORT_PATCH_PREVIEW_V1',release:'9.9.0-RC62',site:inventory.site.url,inventoryFingerprint:inventory.token,sourceFileName:filename,sourceFileSha256:fileSha,
     sourceBytes:buffer.byteLength,offsetUnit:'UTF16_CODE_UNITS_IN_BODY_SECTION_EXCLUDING_SEPARATOR_NEWLINE',status:'PREVIEW_ONLY',patches,
     limitations:['ファイル内の出力済み本文スナップショットに対する未承認差分。現在の編集画面・公開HTMLでは未検証。','タイトル・日付・画像・広告等を含むその他の部分は変更しない。MT再インポート用ファイルではない。','本文ハッシュと台帳・現在の本文を再照合できない場合は適用しない。','ファイル名と台帳URL・タイトルで同一ブログを確認するが、MT自体はサイト所有を証明しない。']};
-  return {analysis,diff};
+  const linkSourceEvidence=[];
+  const linkUrls=new Set(findings.filter(f=>f.category==='INTERNAL_TARGET_NOT_IN_PUBLISHED_EXPORT'&&typeof f.href==='string'&&/^https:\/\/[a-z0-9.-]+\/entry\/20\d\d\/\d{2}\/\d{2}\/\d{6}$/.test(f.href)).map(f=>f.url));
+  for(const r of records)if(linkUrls.has(r.url)&&ready.has(r.url)&&r.analysis&&!r.extended){
+    const sig=identity(r.analysis);
+    if(sig)linkSourceEvidence.push({id:ready.get(r.url).id,url:r.url,identityVersion:'VISIBLE_TEXT_WITHOUT_TOC_V1',identitySha256:await shaText(sig)});
+  }
+  return {analysis,diff,linkSourceEvidence};
+}
+
+// Browser-only: these hashes are for a manually supplied editor BODY, not live site verification.
+async function sbmSiteQualityAuditPatchVerify_(inventory,diff,articleId,body){
+  const hashOk=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
+  const fail=m=>{throw new Error(m);};
+  if(!inventory||!inventory.site||!Array.isArray(inventory.items)||!diff||diff.format!=='SIMS_HATENA_EXPORT_PATCH_PREVIEW_V1'||
+    diff.status!=='PREVIEW_ONLY'||diff.site!==inventory.site.url||diff.inventoryFingerprint!==inventory.token||!hashOk(diff.sourceFileSha256)||
+    diff.offsetUnit!=='UTF16_CODE_UNITS_IN_BODY_SECTION_EXCLUDING_SEPARATOR_NEWLINE'||!Array.isArray(diff.patches))fail('差分と現在の台帳が一致しません。');
+  const pp=diff.patches.filter(p=>p.articleId===articleId), ii=inventory.items.filter(i=>i.id===articleId);
+  if(pp.length!==1||ii.length!==1||ii[0].status!=='READY'||ii[0].url!==pp[0].url||
+    inventory.items.filter(i=>i.url===pp[0].url).length!==1||diff.patches.filter(p=>p.url===pp[0].url).length!==1)fail('対象記事を一意に照合できません。');
+  const p=pp[0];
+  if(p.section!=='BODY'||p.decision!=='UNAPPROVED'||p.verification!=='EXPORT_SNAPSHOT_ONLY'||!hashOk(p.bodySha256)||!hashOk(p.proposedBodySha256)||
+    !Array.isArray(p.operations)||p.operations.length<1||p.operations.length>2)fail('限定差分の形式を確認できません。');
+  if(typeof body!=='string'||!body.length||body.length>1500000||/[\u0000\uD800-\uDFFF]/u.test(body))fail('HTML本文の全文（150万文字以内）を確認してください。');
+  if(typeof TextEncoder!=='function'||typeof crypto==='undefined'||!crypto.subtle)fail('安全なSHA256照合を利用できません。');
+  const enc=new TextEncoder(),hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(v)))).map(n=>n.toString(16).padStart(2,'0')).join('');
+  const observedBodySha256=await hash(body);
+  if(observedBodySha256!==p.bodySha256)return {status:'MISMATCH',observedBodySha256};
+  let last=0;
+  for(const o of p.operations){
+    if(!o||!Number.isSafeInteger(o.start)||!Number.isSafeInteger(o.end)||o.start<last||o.start<0||o.end<=o.start||o.end>body.length||
+      typeof o.expected!=='string'||typeof o.replacement!=='string'||o.expected.length!==o.end-o.start||o.replacement.length>o.expected.length||
+      body.slice(o.start,o.end)!==o.expected||body.indexOf(o.expected)!==o.start||body.lastIndexOf(o.expected)!==o.start||
+      /[\u0000\uD800-\uDFFF]/u.test(o.replacement))fail('差分の位置・元文字列を安全に再現できません。');
+    last=o.end;
+  }
+  let after=body;
+  for(const o of p.operations.slice().reverse())after=after.slice(0,o.start)+o.replacement+after.slice(o.end);
+  if(after===body||await hash(after)!==p.proposedBodySha256)fail('修正後本文のハッシュが一致しません。');
+  return {status:'EXACT_MATCH',observedBodySha256,proposedBodySha256:p.proposedBodySha256,proposedBody:after};
+}
+
+async function sbmSiteQualityAuditEditorRecheck_(inventory,diff,articleId,body){
+  const old=await sbmSiteQualityAuditPatchVerify_(inventory,diff,articleId,body);
+  if(old.status==='EXACT_MATCH')return old;
+  const p=diff.patches.find(x=>x.articleId===articleId);
+  const hash=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))).map(n=>n.toString(16).padStart(2,'0')).join('');
+  const base={mtComparison:'MISMATCH',observedBodySha256:old.observedBodySha256};
+  const kernel=sbmSiteQualityAuditHtmlKernel_(),r={body,url:p.url,extended:false,sections:{}},a=kernel.analyze(r);
+  if(!a||a.unsupported||a.t.some(x=>(x.type==='start'&&['html','head','body','base'].includes(x.tag))||(x.type==='other'&&/^<!doctype\b/i.test(x.raw))))
+    return {...base,status:'CURRENT_BODY_NOT_CHECKED',detail:'HTML本文の構造を安全に解釈できません。全文・編集モードを確認してください。'};
+  const observed={emptyH1:a.heads.filter(x=>x.level===1&&!x.text).length,emptyOther:a.heads.filter(x=>x.level!==1&&!x.text).length,staticToc:a.t.filter(x=>x.type==='start'&&x.tag==='ul'&&x.a.class==='table-of-contents').length};
+  const current=kernel.identity(a);
+  if(!current||p.editorIdentityVersion!=='VISIBLE_TEXT_WITHOUT_TOC_V1'||!/^[0-9a-f]{64}$/.test(p.editorIdentitySha256||'')||await hash(current)!==p.editorIdentitySha256)
+    return {...base,observed,status:'CURRENT_BODY_IDENTITY_UNCONFIRMED',detail:'元MTの本文文字列（目次等を除く）と対応を確認できません。記事違い・本文変更・編集形式差の可能性があります。'};
+  const reasons=p.operations.map(o=>o.reason),isA=reasons.length===2&&reasons.includes('空の先頭H1を除去')&&reasons.includes('空の目次親項目を除去し子項目を保持'),
+    isB=reasons.length===1&&reasons[0]==='末尾の空見出しのみ除去（有効な同一IDの見出しを保持）';
+  let prep=kernel.prepare(r,a,isA);
+  if(prep){
+    // Limit to the same issue family; a different duplicated ID is not an existing candidate.
+    if(isA){
+      const rs=prep.edits.map(o=>o.reason);
+      if(!((rs.length===2&&rs.includes('空の先頭H1を除去')&&rs.includes('空の目次親項目を除去し子項目を保持'))||
+        (rs.length===1&&rs[0]==='編集本文の先頭の空H1だけを除去（静的目次なし）')))prep=null;
+    }else if(isB){
+      const idOf=o=>(o.expected.match(/^<h[2-6]\s+id="([^"]+)"/)||[])[1];
+      if(prep.edits.length!==1||prep.edits[0].reason!==reasons[0]||!idOf(p.operations[0])||idOf(prep.edits[0])!==idOf(p.operations[0]))prep=null;
+    }else prep=null;
+  }
+  if(!prep)return {...base,observed,status:'CURRENT_BODY_NO_SAFE_PATCH',detail:'本文内容の対応は確認しましたが、元の問題に対する安全な削除条件が揃いません。編集本文の空見出し・目次の有無と実際の表示を確認してください。'};
+  if(prep.after===body||prep.edits.some(o=>o.expected!==body.slice(o.start,o.end)))throw new Error('現在の本文から新しい差分を再現できません。');
+  return {...base,observed,status:'CURRENT_BODY_SAFE',detail:'現在の貼付本文から限定差分を新しく作成しました。元MTの差分は適用していません。',identitySha256:p.editorIdentitySha256,
+    proposedBodySha256:await hash(prep.after),proposedBody:prep.after,operations:prep.edits};
+}
+
+function sbmSiteQualityAuditLinkEligible_(group,site){
+  if(!group||!group.candidate||!site||site.prefix!=='/'||typeof group.observedUrl!=='string'||!group.anchorObservationsComplete||
+    !Array.isArray(group.anchorObservations)||group.anchorObservations.length!==group.occurrences||!group.anchorObservations.every(x=>x.anchor&&x.articleId))return false;
+  const m=group.observedUrl.match(/^(https:\/\/[a-z0-9.-]+\/entry\/)(20\d\d)(\/\d{2}\/\d{2}\/\d{6})$/);
+  return !!(m&&m[1]===site.origin+'/entry/'&&group.candidate.url===m[1]+(Number(m[2])-1)+m[3]);
+}
+async function sbmSiteQualityAuditLinkPatch_(inventory,plan,id,body,approved,now){
+  if(!inventory||!plan||plan.inventoryFingerprint!==inventory.token||plan.site!==inventory.site.url||!plan.rawExport||!Array.isArray(plan.linkSourceEvidence)||
+    !Array.isArray(approved)||!approved.length||approved.length>20||!Number.isFinite(now)||typeof body!=='string'||!body.length||body.length>1500000||/[\u0000\uD800-\uDFFF]/u.test(body))throw new Error('現在の台帳・元MT・貼付HTML本文・承認リンクを確認してください。');
+  const items=inventory.items.filter(x=>x.id===id),sources=plan.linkSourceEvidence.filter(x=>x.id===id);
+  if(items.length!==1||items[0].status!=='READY'||sources.length!==1||sources[0].url!==items[0].url||sources[0].identityVersion!=='VISIBLE_TEXT_WITHOUT_TOC_V1'||!/^[0-9a-f]{64}$/.test(sources[0].identitySha256))throw new Error('対象記事の本文対応を安全に確認できません。');
+  const digest=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)))).map(n=>n.toString(16).padStart(2,'0')).join('');
+  const kernel=sbmSiteQualityAuditHtmlKernel_(),r={body,url:items[0].url,extended:false,sections:{}},a=kernel.analyze(r),sig=kernel.identity(a);
+  if(!sig||await digest(sig)!==sources[0].identitySha256)return {status:'IDENTITY_UNCONFIRMED',detail:'元MTと本文内容の対応を確認できません。現在の編集本文（全文）を確認してください。'};
+  const ops=[],skipped=[],seen=new Set(),anchorByIndex=new Map(a.anchors.map(x=>[x.i,x]));
+  // Accept simple ordinary quoted href attributes only; no JS, embed, card, download or unknown attributes.
+  function hrefRange(t,old){
+    if(t.duplicate||!/^<a(?:\s|>)/.test(t.raw)||Object.keys(t.a).some(k=>!['href','target','rel','title','class','id','aria-label'].includes(k))||/\b(?:embed|blogcard|hatena-blogcard)\b/i.test(t.a.class||''))return null;
+    const raw=t.raw,rx=/\s+([a-zA-Z_:][a-zA-Z0-9_:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/gy;
+    let at=2,m,found=null;
+    while(at<raw.length-1){
+      if(/^\s*>$/.test(raw.slice(at)))break;
+      rx.lastIndex=at;m=rx.exec(raw);if(!m)return null;
+      if(m[1].toLowerCase()==='href'){
+        const val=m[2]!==undefined?m[2]:m[3],quote=m[2]!==undefined?'"':"'";
+        if(found||val!==old)return null;
+        const start=at+m[0].indexOf(quote)+1;found={start:t.at+start,end:t.at+start+val.length};
+      }
+      at=rx.lastIndex;
+    }
+    return found;
+  }
+  for(const ev of approved){
+    const gs=plan.linkGroups.filter(g=>g.observedUrl===ev.oldUrl);
+    if(gs.length!==1||seen.has(ev.oldUrl)||!sbmSiteQualityAuditLinkEligible_(gs[0],inventory.site)||!ev.eligible||ev.inventoryFingerprint!==inventory.token||
+      ev.candidateId!==gs[0].candidate.id||ev.candidateUrl!==gs[0].candidate.url||![404,410].includes(ev.oldHttp)||ev.targetHttp!==200||!ev.targetCanonical||!ev.targetBody||
+      !Number.isFinite(Date.parse(ev.checkedAt))||now-Date.parse(ev.checkedAt)<0||now-Date.parse(ev.checkedAt)>30*60*1000)throw new Error('承認したリンクの確認結果が無効または期限切れです。再確認してください。');
+    seen.add(ev.oldUrl);const g=gs[0],target=inventory.items.filter(x=>x.id===ev.candidateId);
+    if(target.length!==1||target[0].status!=='READY'||target[0].url!==ev.candidateUrl||inventory.items.some(x=>x.url===ev.oldUrl)||
+      inventory.items.filter(x=>x.url===ev.candidateUrl).length!==1)throw new Error('旧URL・候補先の台帳対応が変化しました。');
+    if(!g.sourceArticleIds.includes(id))continue;
+    if(ev.candidateUrl===items[0].url){skipped.push({oldUrl:ev.oldUrl,reason:'自己参照になるため除外'});continue;}
+    const expected=g.anchorObservations.filter(x=>x.articleId===id).map(x=>x.anchor).sort(),actual=[];
+    for(let i=0;i<a.t.length;i++){
+      const t=a.t[i];if(t.type!=='start'||t.tag!=='a'||t.a.href!==ev.oldUrl)continue;
+      const anchor=anchorByIndex.get(i);
+      const pos=anchor&&a.t.slice(i+1,anchor.j).every(x=>x.type==='text')?hrefRange(t,ev.oldUrl):null;
+      actual.push({anchor:anchor?anchor.anchor:'',pos});
+    }
+    if(!expected.length||actual.length!==expected.length||actual.some(x=>!x.pos||!x.anchor)||JSON.stringify(actual.map(x=>x.anchor).sort())!==JSON.stringify(expected)){
+      skipped.push({oldUrl:ev.oldUrl,reason:'現本文のリンク文言・箇所数・通常href形式が元観測と一致しません。手動確認'});continue;
+    }
+    for(const x of actual)ops.push({...x.pos,expected:ev.oldUrl,replacement:ev.candidateUrl,anchor:x.anchor});
+  }
+  if(!ops.length)return {status:'NO_SAFE_PATCH',skipped,detail:'承認済みリンクについて安全な置換箇所がありません。'};
+  ops.sort((a,b)=>a.start-b.start);
+  if(ops.length>100||ops.some((o,i)=>o.expected!==body.slice(o.start,o.end)||(i&&ops[i-1].end>o.start)))throw new Error('リンク差分の範囲が安全でありません。');
+  let after=body;for(const o of ops.slice().reverse())after=after.slice(0,o.start)+o.replacement+after.slice(o.end);
+  const aa=kernel.analyze({...r,body:after});
+  if(!aa||aa.unsupported||kernel.identity(aa)!==sig||a.anchors.length!==aa.anchors.length)throw new Error('修正後本文の内容検証に失敗しました。');
+  const mapping=new Map(ops.map(o=>[o.expected,o.replacement]));
+  for(let i=0;i<a.anchors.length;i++)if(a.anchors[i].anchor!==aa.anchors[i].anchor||
+    aa.anchors[i].href!==(mapping.get(a.anchors[i].href)||a.anchors[i].href))throw new Error('修正後のリンク列が意図と一致しません。');
+  return {status:'SAFE',bodySha256:await digest(body),proposedBodySha256:await digest(after),proposedBody:after,operations:ops,skipped};
 }
 
 function sbmSiteQualityAuditDialogClient_(){
   'use strict';
   const e=id=>document.getElementById(id);
   let inv=null, selected=[], results=[], home=null, report=null, workPlan=null, mtDiff=null, busy=false, loadingWork=false, pause=false, loaded=false, serial=0;
+  let linkPlan=null,linkResults=new Map(),linkDecisions=new Map(),linkDraft=null,linkStopped=false,linkBlocked=false,linkRunning=false;
+  let reviewDiff=null, reviewRecords=new Map(), mtStatusCells=new Map(), verified=null, reviewBlocked=false;
   const cls={SOURCE_FACT:'確認事実（取得HTML）',REVIEW_CANDIDATE:'要確認',NOT_CHECKED:'未確認'};
   const statusNames={READY:'対象',CHECKED:'取得・静的検査済み',NOT_CHECKED:'未確認',EXCLUDED:'対象外',PENDING:'未実行',NOT_SELECTED:'今回選択外'};
   const codeNames={HTML_FRAGMENT_ABSENT_IN_FETCHED_SOURCE:'アンカー参照先未検出',HTML_SELF_REFERENCE:'自己参照候補',POSSIBLE_SELF_REFERENCE:'URL別名の自己参照候補',
@@ -35616,11 +35830,12 @@ function sbmSiteQualityAuditDialogClient_(){
     e('save').disabled=!report;
     e('workLoad').disabled=v||!loaded||!inv; e('workFile').disabled=v||!loaded; e('workSave').disabled=v||!workPlan;
     e('mtLoad').disabled=v||!loaded||!inv;e('mtFile').disabled=v||!loaded;e('mtSave').disabled=v||!mtDiff||!mtDiff.patches.length;
+    updateMtReview();updateLinkControls();
   }
   function reset(){
     const generation=++serial;
     inv=null;selected=[];results=[];home=null;report=null;workPlan=null;mtDiff=null;loadingWork=false;loaded=false;pause=false;
-    e('workSection').hidden=true;e('workFile').value='';e('mtFile').value='';e('mtPatchSection').hidden=true;
+    e('workSection').hidden=true;e('workFile').value='';e('mtFile').value='';e('mtPatchSection').hidden=true;initMtReview();initLinkReview();
     e('result').hidden=true;e('exportBox').hidden=true;e('workError').hidden=true;progress();
     txt('inventory','記事管理を読み取っています…');message('対象を確認中。ブログへのアクセスはまだ行いません。');lock(true);
     rpc('sbmSiteQualityAuditInventory',[],r=>{
@@ -35665,16 +35880,141 @@ function sbmSiteQualityAuditDialogClient_(){
     w.siteTasks.forEach(t=>{const p=document.createElement('p'),b=document.createElement('b');b.textContent=t.label;p.appendChild(b);const d=document.createElement('div');d.className='small';d.textContent=t.action;p.appendChild(d);tasks.appendChild(p);});
     txt('workOptional',imported?'参考観測（カテゴリ・画像alt・抜粋・リンク未観測等）：'+(w.reference.optionalArticleCount||0)+'記事。必須修正ではなく、作業一覧から分離しました。':'');
     txt('workUnknown',w.unrecognizedFindings?'未分類の指摘 '+w.unrecognizedFindings+'件（作業候補は未作成）。':'');
-    const body=e('workLinkRows');clear(body);
-    w.linkGroups.slice(0,100).forEach(g=>{
-      const tr=document.createElement('tr');td(tr,g.observedUrl+'\n'+g.occurrences+'箇所／'+g.sourceArticleIds.length+'記事');
-      if(g.candidate)articleCell(tr,g.candidate);else td(tr,'特定できていません');
-      td(tr,g.basis+'\n元記事ID：'+g.sourceArticleIds.join('、'));body.appendChild(tr);
-    });
-    txt('workLinkInfo','同じ旧リンクをまとめた確認案件 '+w.linkGroups.length+'件／候補URLあり '+w.linkGroups.filter(g=>g.candidate).length+'件。候補は未承認・遷移先未確認です。'+(w.linkGroups.length>100?'（画面は先頭100件。保存結果は全件）':''));
+    initLinkReview();renderLinkRows();
     renderWorkArticles();renderMtDiff();
     e('workSave').disabled=busy;
   }
+  function renderLinkRows(){
+    if(!workPlan)return;const w=workPlan;const body=e('workLinkRows');clear(body);
+    w.linkGroups.slice(0,100).forEach(g=>{
+      const tr=document.createElement('tr');td(tr,g.observedUrl+'\n'+g.occurrences+'箇所／'+g.sourceArticleIds.length+'記事');
+      if(g.candidate)articleCell(tr,g.candidate);else td(tr,'特定できていません');
+      const ev=linkResults.get(g.observedUrl),decision=linkDecisions.get(g.observedUrl);td(tr,g.basis+'\n元記事ID：'+g.sourceArticleIds.join('、')+(ev?'\n旧HTTP '+String(ev.oldHttp??'未確認')+'／候補HTTP '+String(ev.targetHttp??'未確認')+'\n'+ev.reason:'')+(decision?'\n判断：'+decision:''));body.appendChild(tr);
+    });
+    txt('workLinkInfo','同じ旧リンクをまとめた確認案件 '+w.linkGroups.length+'件／候補URLあり '+w.linkGroups.filter(g=>g.candidate).length+'件。候補は自動確定しません。応答と判断の状況は各行に表示します。'+(w.linkGroups.length>100?'（画面は先頭100件。保存結果は全件）':''));
+    updateLinkControls();
+  }
+  function clearLinkDraft(){linkDraft=null;e('linkBodyOutput').value='';e('linkBodyOutputSection').hidden=true;e('linkPatchPreview').textContent='';}
+  function eligibleGroups(){return linkPlan&&linkPlan.rawExport?linkPlan.linkGroups.filter(g=>sbmSiteQualityAuditLinkEligible_(g,inv.site)):[];}
+  function initLinkReview(){
+    if(linkPlan===workPlan)return;
+    linkPlan=workPlan;linkResults=new Map();linkDecisions=new Map();linkStopped=false;linkBlocked=false;linkRunning=false;clearLinkDraft();e('linkBody').value='';
+    const s=e('linkGroupSelect');clear(s);s.value='';const groups=eligibleGroups();
+    for(const g of groups){const o=document.createElement('option');o.value=g.observedUrl;o.textContent=g.observedUrl.split('/entry/')[1]+' → '+g.candidate.title;s.appendChild(o);}
+    if(groups.length)s.value=groups[0].observedUrl;
+    e('linkReviewSection').hidden=!groups.length;
+    txt('linkReviewMessage','対象の旧URLと候補先を一括確認してください。');
+    updateLinkArticleSelect();renderLinkSelection();
+  }
+  function updateLinkArticleSelect(){
+    const s=e('linkArticleSelect'),prior=s.value;clear(s);s.value='';
+    const ids=new Set();
+    for(const g of eligibleGroups())if(linkDecisions.get(g.observedUrl)==='APPROVE')for(const id of g.sourceArticleIds)ids.add(id);
+    const actual=linkPlan&&Array.isArray(linkPlan.linkSourceEvidence)?linkPlan.linkSourceEvidence.filter(x=>ids.has(x.id)):[];
+    for(const x of actual){const i=inv.items.find(y=>y.id===x.id),o=document.createElement('option');o.value=x.id;o.textContent=x.id+' '+(i?i.title:'');s.appendChild(o);}
+    if(actual.length)s.value=actual.some(x=>x.id===prior)?prior:actual[0].id;
+    e('linkBodySection').hidden=!actual.length;
+    clearLinkDraft();e('linkBody').value='';
+  }
+  function renderLinkSelection(){
+    const g=eligibleGroups().find(x=>x.observedUrl===e('linkGroupSelect').value),box=e('linkGroupEvidence');clear(box);
+    if(!g){updateLinkControls();return;}
+    const p=document.createElement('p');p.textContent='旧：'+g.observedUrl+' → 候補：'+g.candidate.url;box.appendChild(p);
+    const v=linkResults.get(g.observedUrl);
+    const ev=document.createElement('p');ev.textContent=v?'旧HTTP '+String(v.oldHttp??'未確認')+'／候補HTTP '+String(v.targetHttp??'未確認')+'｜'+v.reason+(v.targetTitle?'｜取得タイトル：'+v.targetTitle:'')+'（'+v.checkedAt+'）':'未確認';box.appendChild(ev);
+    const link=document.createElement('a');link.href=g.candidate.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='候補の記事を開く：'+g.candidate.title;box.appendChild(link);
+    for(const x of g.anchorObservations){const d=document.createElement('div'),src=inv.items.find(y=>y.id===x.articleId&&y.status==='READY');d.textContent=x.articleId+'：'+x.anchor+'　';if(src&&src.url&&src.url.startsWith(inv.site.origin+inv.site.prefix)){const a=document.createElement('a');a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='元記事を開く：'+src.title;d.appendChild(a);}box.appendChild(d);}
+    txt('linkGroupDecision',linkDecisions.get(g.observedUrl)||'未判断');updateLinkControls();
+  }
+  function fresh(ev){return ev&&ev.eligible&&nowAge(ev)>=0&&nowAge(ev)<=30*60*1000;}
+  function nowAge(ev){return Date.now()-Date.parse(ev.checkedAt);}
+  function updateLinkControls(){
+    const groups=eligibleGroups(),g=groups.find(x=>x.observedUrl===e('linkGroupSelect').value),ev=g&&linkResults.get(g.observedUrl);
+    const active=!!(groups.length&&linkPlan===workPlan),blocked=busy||linkBlocked||!active;
+    e('linkCheckAll').disabled=blocked;
+    e('linkStop').disabled=!linkRunning||linkStopped;
+    e('linkGroupSelect').disabled=blocked;e('linkGroupApprove').disabled=blocked||!fresh(ev);
+    e('linkGroupHold').disabled=blocked||!g;
+    const id=e('linkArticleSelect').value,body=e('linkBody').value;
+    e('linkArticleSelect').disabled=blocked;
+    e('linkBody').disabled=blocked;
+    const approved=groups.filter(g=>g.sourceArticleIds.includes(id)&&linkDecisions.get(g.observedUrl)==='APPROVE');
+    e('linkPrepare').disabled=blocked||!id||!body||!approved.length||approved.some(g=>!fresh(linkResults.get(g.observedUrl)));
+    e('linkCopy').disabled=blocked||!linkDraft||!approved.length||linkDraft.id!==id||linkDraft.body!==body||e('linkBodyOutputSection').hidden||approved.some(g=>!fresh(linkResults.get(g.observedUrl)));
+    e('linkReviewSave').disabled=blocked||!linkResults.size;
+    if(active)txt('linkReviewCount','年違い・通常リンク確認対象 '+groups.length+'件／応答確認 '+linkResults.size+'件／置換承認候補 '+Array.from(linkResults.values()).filter(fresh).length+'件／承認 '+Array.from(linkDecisions.values()).filter(x=>x==='APPROVE').length+'件（ブログ未更新）');
+  }
+  function linkFailure(err){
+    linkBlocked=true;linkRunning=false;loadingWork=false;clearLinkDraft();txt('linkReviewMessage','確認を停止しました。対象を再読込してください：'+err);lock(false);
+  }
+  function checkAllLinks(){
+    if(busy||linkBlocked||linkPlan!==workPlan)return;
+    const groups=eligibleGroups(),pending=groups.filter(g=>!linkResults.has(g.observedUrl));
+    const list=(pending.length?pending:groups.filter(g=>!fresh(linkResults.get(g.observedUrl)))).slice(0,20);
+    if(!list.length){txt('linkReviewMessage','確認対象はすでに確認済みです。');return;}
+    linkStopped=false;linkRunning=true;loadingWork=true;clearLinkDraft();lock(true);
+    const generation=serial,plan=workPlan;
+    let at=0;
+    const finish=t=>{linkRunning=false;loadingWork=false;txt('linkReviewMessage',t);renderLinkRows();renderLinkSelection();lock(false);};
+    function nextPair(){
+      if(generation!==serial||plan!==workPlan)return;
+      if(linkStopped||at===list.length){finish(linkStopped?'選択範囲の確認を停止しました。':'今回の応答確認が終了しました。候補の文言・遷移先を確認してから承認してください。');return;}
+      const g=list[at++];
+      // Any recheck discards an earlier approval; the administrator must judge the new evidence.
+      linkDecisions.delete(g.observedUrl);updateLinkArticleSelect();
+      txt('linkReviewMessage','確認中 '+at+'／'+list.length+'件：'+g.observedUrl);
+      rpc('sbmSiteQualityAuditLinkCheck',[inv.token,g.observedUrl,g.candidate.id],ev=>{
+        if(generation!==serial||plan!==workPlan)return;
+        if(!ev||ev.oldUrl!==g.observedUrl||ev.candidateId!==g.candidate.id||ev.candidateUrl!==g.candidate.url||ev.inventoryFingerprint!==inv.token||typeof ev.eligible!=='boolean'){linkFailure('応答の対応関係を確認できません。');return;}
+        linkResults.set(g.observedUrl,ev);renderLinkRows();renderLinkSelection();
+        if(ev.stop){finish(ev.reason);return;}
+        setTimeout(nextPair,300);
+      },linkFailure);
+    }
+    nextPair();
+  }
+  function judgeLink(approve){
+    if(busy||linkBlocked||linkPlan!==workPlan)return;
+    const g=eligibleGroups().find(x=>x.observedUrl===e('linkGroupSelect').value);
+    if(!g)return;
+    if(approve&&(!fresh(linkResults.get(g.observedUrl))||!confirm('旧URL、候補の記事、すべてのリンク文言・意図を確認しましたか？ この判断はブログを更新しません。')))return;
+    const generation=serial,plan=workPlan;loadingWork=true;lock(true);
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial||plan!==workPlan)return;if(!r||r.token!==inv.token){linkFailure('台帳が変わりました。');return;}
+      if(approve&&!fresh(linkResults.get(g.observedUrl))){loadingWork=false;lock(false);txt('linkReviewMessage','応答確認の有効時間を過ぎました。再確認してください。');return;}
+      linkDecisions.set(g.observedUrl,approve?'APPROVE':'HOLD');updateLinkArticleSelect();renderLinkRows();renderLinkSelection();
+      loadingWork=false;lock(false);txt('linkReviewMessage',approve?'リンクの候補を承認しました。対象記事の編集本文から修正案を準備できます。':'保留しました。');
+    },linkFailure);
+  }
+  function prepareLinks(){
+    const id=e('linkArticleSelect').value,body=e('linkBody').value,plan=workPlan;
+    updateLinkControls();if(e('linkPrepare').disabled||!confirm('選択記事の現在の編集HTML本文（全文）ですか？ 修正案はブログへ反映されません。'))return;
+    const approved=eligibleGroups().filter(g=>g.sourceArticleIds.includes(id)&&linkDecisions.get(g.observedUrl)==='APPROVE').map(g=>linkResults.get(g.observedUrl));
+    clearLinkDraft();loadingWork=true;lock(true);const generation=serial;
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial||plan!==workPlan)return;if(!r||r.token!==inv.token){linkFailure('台帳が変わりました。');return;}
+      Promise.resolve().then(()=>sbmSiteQualityAuditLinkPatch_(r,plan,id,body,approved,Date.now())).then(x=>{
+        if(generation!==serial||plan!==workPlan)return;
+        if(id!==e('linkArticleSelect').value||body!==e('linkBody').value)throw new Error('入力が変更されました。');
+        txt('linkPatchPreview',(x.operations||[]).map(o=>o.anchor+'\n'+o.expected+' → '+o.replacement).concat((x.skipped||[]).map(o=>'保留：'+o.oldUrl+' '+o.reason)).join('\n'));
+        if(x.status==='SAFE'){linkDraft={id,body,result:x};e('linkBodyOutput').value=x.proposedBody;e('linkBodyOutputSection').hidden=false;txt('linkReviewMessage','承認リンク '+x.operations.length+'箇所の修正案を準備しました。差分・本文を確認してください。ブログ未更新です。');}
+        else txt('linkReviewMessage',x.detail);
+      }).catch(err=>{if(generation===serial){clearLinkDraft();txt('linkReviewMessage','修正案を準備できません：'+String(err&&err.message||err));}}).finally(()=>{if(generation===serial){loadingWork=false;lock(false);}});
+    },linkFailure);
+  }
+  function saveLinkReview(){
+    if(busy||linkBlocked||!linkResults.size)return;
+    loadingWork=true;lock(true);const generation=serial,plan=workPlan;
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial||plan!==workPlan)return;if(!r||r.token!==inv.token){linkFailure('台帳が変わりました。');return;}
+      const records=eligibleGroups().map(g=>({oldUrl:g.observedUrl,candidate:g.candidate,sourceArticleIds:g.sourceArticleIds,verification:linkResults.get(g.observedUrl)||null,decision:linkDecisions.get(g.observedUrl)||'UNREVIEWED',applied:false}));
+      const json=JSON.stringify({format:'SIMS_HATENA_LINK_REVIEW_V1',status:'LOCAL_REVIEW_NOT_APPLIED',release:'9.9.0-RC62',site:inv.site.url,inventoryFingerprint:inv.token,recordedAt:new Date().toISOString(),records},null,2);
+      e('exportBox').hidden=false;e('exportText').value=json;
+      try{const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='SIMS-Hatena-Link-Review-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(err){txt('linkReviewMessage','画面下のJSONをコピーして保存してください。');}
+      loadingWork=false;lock(false);
+    },linkFailure);
+  }
+
   function renderWorkArticles(){
     if(!workPlan)return;
     const filter=e('workFilter').value, q=e('workQuery').value.trim().toLowerCase(),body=e('workRows');
@@ -35714,11 +36054,11 @@ function sbmSiteQualityAuditDialogClient_(){
     },err=>{if(generation!==serial)return;message('管理者権限・記事台帳を確認できません：'+err,'error');unlockWork();});
   }
   function renderMtDiff(){
-    e('mtPatchSection').hidden=!mtDiff;
+    e('mtPatchSection').hidden=!mtDiff;initMtReview();mtStatusCells=new Map();
     if(!mtDiff||!workPlan||!workPlan.rawExport)return;
     const m=workPlan.rawExport;
     txt('mtSummary','全 '+m.record_count+'件／公開 '+m.published_count+'件／下書き '+m.draft_count+'件（除外）／本文静的点検 '+m.html_checked+'件／未確認 '+m.html_not_checked+'件。');
-    txt('mtPatchCount','限定差分 '+mtDiff.patches.length+'記事・'+mtDiff.patches.reduce((n,p)=>n+p.operations.length,0)+'箇所（未承認）');
+    txt('mtPatchCount','限定差分 '+mtDiff.patches.length+'記事・'+mtDiff.patches.reduce((n,p)=>n+p.operations.length,0)+'箇所（ブログ未反映）');
     const body=e('mtPatchRows');clear(body);
     mtDiff.patches.slice(0,30).forEach(p=>{
       const tr=document.createElement('tr');articleCell(tr,{id:p.articleId,url:p.url,title:p.title});
@@ -35731,11 +36071,139 @@ function sbmSiteQualityAuditDialogClient_(){
         const a=document.createElement('div');a.textContent='修正後（HTML文字列）';d.appendChild(a);
         const after=document.createElement('pre');after.textContent=op.replacement||'（この空の要素を取り除く）';after.className='mtDiffNew';d.appendChild(after);cell.appendChild(d);
       });
-      tr.appendChild(cell);td(tr,'未承認\n元本文のハッシュを記録済み');body.appendChild(tr);
+      tr.appendChild(cell);const st=document.createElement('td');mtStatusCells.set(p.articleId,st);tr.appendChild(st);body.appendChild(tr);
     });
     if(mtDiff.patches.length>30)txt('mtPatchCount',mtDiff.patches.length+'記事（表示先頭30記事、保存には全件）');
-    e('mtSave').disabled=busy||!mtDiff.patches.length;
+    e('mtSave').disabled=busy||!mtDiff.patches.length;updateMtReview();
   }
+  const reviewLabels={UNREVIEWED:'未判断',APPROVE:'承認・本文準備済み（未反映）',HOLD:'保留',DECLINE:'除外'};
+  function clearMtOutput(){e('mtReviewOutput').value='';e('mtReviewOutputSection').hidden=true;}
+  function clearCurrentPreview(){e('mtReviewCurrentPreview').hidden=true;e('mtReviewCurrentChanges').textContent='';}
+  function currentPreview(result){
+    clearCurrentPreview();if(result.status!=='CURRENT_BODY_SAFE')return;
+    const box=e('mtReviewCurrentChanges');clear(box);
+    for(const op of result.operations){
+      const title=document.createElement('b');title.textContent=op.reason;box.appendChild(title);
+      const before=document.createElement('pre');before.className='mtDiffOld';before.textContent=op.expected;box.appendChild(before);
+      const after=document.createElement('pre');after.className='mtDiffNew';after.textContent=op.replacement||'（この空の要素を取り除く）';box.appendChild(after);
+    }
+    e('mtReviewCurrentPreview').hidden=false;
+  }
+  function resetMtInput(){verified=null;e('mtReviewBody').value='';clearMtOutput();clearCurrentPreview();txt('mtReviewMessage','記事を選び、現在の編集HTML本文の全文を貼り付けてください。');}
+  function initMtReview(){
+    if(reviewDiff===mtDiff)return;
+    reviewDiff=mtDiff;reviewRecords=new Map();mtStatusCells=new Map();reviewBlocked=false;resetMtInput();
+    const sel=e('mtReviewArticle');clear(sel);sel.value='';
+    const patches=mtDiff?mtDiff.patches:[];
+    patches.forEach(p=>{const o=document.createElement('option');o.value=p.articleId;o.textContent=p.articleId+' '+p.title;sel.appendChild(o);});
+    if(patches.length)sel.value=patches[0].articleId;
+    e('mtReviewSection').hidden=!patches.length;
+    updateMtReview();
+  }
+  function updateMtReview(){
+    const active=!!(mtDiff&&mtDiff===reviewDiff&&mtDiff.patches.length),id=e('mtReviewArticle').value;
+    const p=active&&mtDiff.patches.find(x=>x.articleId===id),r=reviewRecords.get(id);
+    const bound=!!(verified&&verified.id===id&&verified.body===e('mtReviewBody').value);
+    const exact=bound&&['EXACT_MATCH','CURRENT_BODY_SAFE'].includes(verified.result.status);
+    const canRecheck=bound&&verified.result.status==='MISMATCH';
+    const unavailable=busy||reviewBlocked||!p;
+    e('mtReviewArticle').disabled=busy||!active;
+    e('mtReviewBody').disabled=unavailable;
+    e('mtReviewVerify').disabled=unavailable||!e('mtReviewBody').value;
+    e('mtReviewRecheck').disabled=unavailable||!canRecheck;
+    e('mtReviewApprove').disabled=unavailable||!exact;
+    e('mtReviewHold').disabled=unavailable;e('mtReviewDecline').disabled=unavailable;
+    e('mtReviewCopy').disabled=unavailable||!exact||!r||r.decision!=='APPROVE'||e('mtReviewOutputSection').hidden||e('mtReviewOutput').value!==verified.result.proposedBody;
+    e('mtReviewSave').disabled=busy||reviewBlocked||!active||!reviewRecords.size;
+    if(!active)return;
+    mtStatusCells.forEach((cell,k)=>{const q=reviewRecords.get(k);cell.textContent=(q?reviewLabels[q.decision]:reviewLabels.UNREVIEWED)+'\n'+(q&&q.verification==='EXACT_MATCH'?'貼付本文一致（確認時点）':q&&q.verification==='MISMATCH'?'貼付本文不一致':q&&q.verification==='CURRENT_BODY_SAFE'?'現在の貼付本文から差分を再作成':q&&q.verification.startsWith('CURRENT_BODY_')?'現在の本文：修正保留':'元本文のハッシュを記録済み');});
+    const decisions=Array.from(reviewRecords.values());
+    const n=k=>decisions.filter(x=>x.decision===k).length;
+    txt('mtReviewCounts','承認 '+n('APPROVE')+'件／保留 '+n('HOLD')+'件／除外 '+n('DECLINE')+'件／未判断 '+(mtDiff.patches.length-n('APPROVE')-n('HOLD')-n('DECLINE'))+'件（ブログ未更新）');
+  }
+  function reviewRpc(work){
+    if(busy||reviewBlocked||!mtDiff||mtDiff!==reviewDiff)return;
+    const diff=mtDiff,generation=serial;
+    loadingWork=true;lock(true);
+    const unlock=()=>{loadingWork=false;lock(false);};
+    const reject=err=>{
+      if(generation!==serial)return;
+      reviewBlocked=true;verified=null;clearMtOutput();clearCurrentPreview();
+      txt('mtReviewMessage','管理者権限・台帳を確認できません。対象を再読込してください：'+err);
+      unlock();
+    };
+    rpc('sbmSiteQualityAuditInventory',[],r=>{
+      if(generation!==serial)return;
+      if(!r||r.token!==diff.inventoryFingerprint||!r.site||r.site.url!==diff.site||diff!==mtDiff){reject('台帳が変わりました。');return;}
+      Promise.resolve().then(()=>work(r,diff)).then(()=>{if(generation===serial)unlock();}).catch(err=>{
+        if(generation!==serial)return;verified=null;clearMtOutput();clearCurrentPreview();
+        txt('mtReviewMessage','準備できません：'+String(err&&err.message||err));unlock();
+      });
+    },reject);
+  }
+  function recordMtReview(id,decision,result){
+    const p=mtDiff.patches.find(x=>x.articleId===id);
+    reviewRecords.set(id,{articleId:id,url:p.url,decision,verification:result?result.status:'NOT_CHECKED',
+      observedBodySha256:result?result.observedBodySha256:null,expectedBodySha256:p.bodySha256,proposedBodySha256:p.proposedBodySha256,
+      currentProposalSha256:result&&result.status==='CURRENT_BODY_SAFE'?result.proposedBodySha256:null,
+      mtComparison:result?(result.status==='EXACT_MATCH'?'EXACT_MATCH':result.status==='MISMATCH'||result.status.startsWith('CURRENT_BODY_')?'MISMATCH':null):null,
+      currentIssueObservations:result&&result.observed?result.observed:null,
+      checkedAt:result?result.checkedAt:null,decidedAt:decision==='UNREVIEWED'?null:new Date().toISOString(),
+      applied:false});
+  }
+  function verifyMtBody(approve,recheck=false){
+    const id=e('mtReviewArticle').value, body=e('mtReviewBody').value;
+    if(busy||reviewBlocked||!body||!mtDiff)return;
+    const bound=verified&&verified.id===id&&verified.body===body;
+    if(recheck&&(!bound||verified.result.status!=='MISMATCH'))return;
+    if(approve&&(!bound||!['EXACT_MATCH','CURRENT_BODY_SAFE'].includes(verified.result.status)))return;
+    const currentMode=recheck||!!(approve&&verified.result.status==='CURRENT_BODY_SAFE');
+    const previous=currentMode&&approve?verified.result:null;
+    if(previous&&!confirm('選択した記事の現在の編集HTML本文（全文）であることと、新しく作り直した差分を確認しましたか？'))return;
+    clearMtOutput();clearCurrentPreview();verified=null;reviewRecords.delete(id);
+    txt('mtReviewMessage','管理者権限・台帳・本文を照合中。貼付本文はサーバーに送信しません。');
+    reviewRpc(async (r,diff)=>{
+      const result=await (currentMode?sbmSiteQualityAuditEditorRecheck_(r,diff,id,body):sbmSiteQualityAuditPatchVerify_(r,diff,id,body));
+      result.checkedAt=new Date().toISOString();
+      if(e('mtReviewArticle').value!==id||e('mtReviewBody').value!==body||diff!==mtDiff)throw new Error('入力が変わりました。もう一度照合してください。');
+      if(previous&&(result.status!=='CURRENT_BODY_SAFE'||result.observedBodySha256!==previous.observedBodySha256||result.proposedBodySha256!==previous.proposedBodySha256||JSON.stringify(result.operations)!==JSON.stringify(previous.operations)))throw new Error('再点検の差分が変わりました。もう一度照合してください。');
+      verified={id,body,result};
+      const matched=['EXACT_MATCH','CURRENT_BODY_SAFE'].includes(result.status);
+      recordMtReview(id,approve&&matched?'APPROVE':'UNREVIEWED',result);
+      if(result.status==='MISMATCH'){txt('mtReviewMessage','不一致：元MTの差分は適用できません。「現在の本文を再点検」で、貼付本文から安全な差分を作り直せるか確認してください。');return;}
+      if(result.status.startsWith('CURRENT_BODY_')){
+        const o=result.observed,summary=o?'（空H1 '+o.emptyH1+'、その他の空見出し '+o.emptyOther+'、静的目次 '+o.staticToc+'）':'';
+        if(!matched){txt('mtReviewMessage',result.detail+summary+' 修正後本文は出力しません。保留してください。');return;}
+        currentPreview(result);
+        if(!approve){txt('mtReviewMessage','再点検：'+result.detail+summary+' 下の新しい差分を確認してから承認してください。');return;}
+      }
+      if(approve){
+        e('mtReviewOutput').value=result.proposedBody;e('mtReviewOutputSection').hidden=false;
+        txt('mtReviewMessage','承認・修正後本文を準備しました。ブログは未更新です。現在の編集本文から貼り付けたことを管理者が確認してください。');
+      }else txt('mtReviewMessage','一致：元MTと貼付本文が完全一致しました。上の差分を確認し、承認・保留・除外を選んでください。');
+    });
+  }
+  function markMtDecision(decision){
+    if(busy||reviewBlocked||!mtDiff)return;
+    const id=e('mtReviewArticle').value;
+    if(!mtDiff.patches.some(p=>p.articleId===id))return;
+    const result=verified&&verified.id===id&&verified.body===e('mtReviewBody').value?verified.result:null;
+    recordMtReview(id,decision,result);verified=null;clearMtOutput();clearCurrentPreview();
+    txt('mtReviewMessage',reviewLabels[decision]+'にしました。ブログの記事は変更されていません。');updateMtReview();
+  }
+  function saveMtReview(){
+    if(busy||reviewBlocked||!mtDiff||!reviewRecords.size)return;
+    reviewRpc((r,diff)=>{
+      const records=diff.patches.map(p=>reviewRecords.get(p.articleId)||{articleId:p.articleId,url:p.url,decision:'UNREVIEWED',verification:'NOT_CHECKED',observedBodySha256:null,expectedBodySha256:p.bodySha256,proposedBodySha256:p.proposedBodySha256,checkedAt:null,decidedAt:null,applied:false});
+      const json=JSON.stringify({format:'SIMS_HATENA_PATCH_REVIEW_V1',release:'9.9.0-RC62',status:'LOCAL_REVIEW_NOT_APPLIED',site:diff.site,inventoryFingerprint:diff.inventoryFingerprint,sourceFileSha256:diff.sourceFileSha256,recordedAt:new Date().toISOString(),verificationScope:'MANUALLY_PASTED_BODY_ONLY_NOT_LIVE_EDITOR',currentRecheck:'INDEPENDENT_PATCH_WITH_TEXT_CORRESPONDENCE_ONLY',records},null,2);
+      e('exportBox').hidden=false;e('exportText').value=json;
+      try{
+        const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');
+        a.href=url;a.download='SIMS-Hatena-Patch-Review-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+      }catch(err){txt('mtReviewMessage','判断記録JSONは画面下の欄からコピーして保存できます。');}
+    });
+  }
+
   function loadMtFile(){
     if(busy||!loaded||!inv)return;
     const f=e('mtFile').files&&e('mtFile').files[0];
@@ -35755,6 +36223,7 @@ function sbmSiteQualityAuditDialogClient_(){
         candidate.rawExport=x.analysis.meta;
         candidate.rawExport.patchArticles=x.diff.patches.length;
         candidate.rawExport.patchOperations=x.diff.patches.reduce((n,p)=>n+p.operations.length,0);
+        candidate.linkSourceEvidence=x.linkSourceEvidence;
         workPlan=candidate;mtDiff=x.diff;renderWork();e('workError').hidden=true;
         message('元MTファイルを解析し、作業一覧と未承認の限定差分を作成しました。元ファイル・ブログ記事は変更していません。','done');unlock();
       }).catch(err=>{if(generation!==serial)return;message('MTファイルを読み込めません：'+String(err&&err.message||err),'error');unlock();});
@@ -35807,7 +36276,7 @@ function sbmSiteQualityAuditDialogClient_(){
   }
   function render(){
     if(!report)return;
-    try{report.workPlan=sbmSiteQualityAuditWorkPlan_(inv,report,'LIVE_STATIC');workPlan=report.workPlan;mtDiff=null;renderWork();e('workError').hidden=true;}catch(err){workPlan=null;e('workSection').hidden=true;e('workError').hidden=false;txt('workError','作業一覧は生成できませんでした。下の従来の監査結果をご確認ください：'+String(err&&err.message||err));}
+    try{report.workPlan=sbmSiteQualityAuditWorkPlan_(inv,report,'LIVE_STATIC');workPlan=report.workPlan;mtDiff=null;renderWork();e('workError').hidden=true;}catch(err){workPlan=null;mtDiff=null;initMtReview();initLinkReview();e('workSection').hidden=true;e('workError').hidden=false;txt('workError','作業一覧は生成できませんでした。下の従来の監査結果をご確認ください：'+String(err&&err.message||err));}
     e('result').hidden=false;
     const c=report.coverage,m=report.metrics;
     txt('checked',c.checked);txt('unknown',c.failed+c.inventoryNotChecked);txt('pending',c.pending+c.notSelected);
@@ -35898,6 +36367,17 @@ function sbmSiteQualityAuditDialogClient_(){
   e('resume').addEventListener('click',()=>{if(!busy&&selected.length>results.length){if(workPlan&&workPlan.source==='EXPORT_ANALYSIS'&&!confirm('再開後に現在の解析作業一覧を入れ替えます。保存しましたか？'))return;pause=false;lock(true);next();}});
   e('reload').addEventListener('click',()=>{if(!busy){if((report||workPlan)&&!confirm('画面内の結果は破棄されます。必要な結果を保存しましたか？'))return;reset();}});
   e('workLoad').addEventListener('click',loadWorkFile);e('workSave').addEventListener('click',saveWork);e('mtLoad').addEventListener('click',loadMtFile);e('mtSave').addEventListener('click',saveMtDiff);
+  e('mtReviewArticle').addEventListener('change',()=>{if(!busy){resetMtInput();updateMtReview();}});
+  e('mtReviewBody').addEventListener('input',()=>{if(!busy){verified=null;reviewRecords.delete(e('mtReviewArticle').value);clearMtOutput();clearCurrentPreview();txt('mtReviewMessage','入力が変わりました。照合してください。');updateMtReview();}});
+  e('mtReviewVerify').addEventListener('click',()=>verifyMtBody(false));e('mtReviewRecheck').addEventListener('click',()=>verifyMtBody(false,true));e('mtReviewApprove').addEventListener('click',()=>verifyMtBody(true));
+  e('mtReviewHold').addEventListener('click',()=>markMtDecision('HOLD'));e('mtReviewDecline').addEventListener('click',()=>markMtDecision('DECLINE'));
+  e('mtReviewSave').addEventListener('click',saveMtReview);
+  e('mtReviewCopy').addEventListener('click',()=>{updateMtReview();if(e('mtReviewCopy').disabled)return;e('mtReviewOutput').focus();e('mtReviewOutput').select();try{if(document.execCommand('copy'))txt('mtReviewMessage','修正後本文をコピーしました。ブログは未更新です。');else txt('mtReviewMessage','選択した本文をCtrl+Cでコピーしてください。');}catch(err){txt('mtReviewMessage','選択した本文をCtrl+Cでコピーしてください。');}});
+  e('linkCheckAll').addEventListener('click',checkAllLinks);e('linkStop').addEventListener('click',()=>{linkStopped=true;updateLinkControls();});
+  e('linkGroupSelect').addEventListener('change',renderLinkSelection);e('linkGroupApprove').addEventListener('click',()=>judgeLink(true));e('linkGroupHold').addEventListener('click',()=>judgeLink(false));
+  e('linkArticleSelect').addEventListener('change',()=>{clearLinkDraft();e('linkBody').value='';updateLinkControls();});
+  e('linkBody').addEventListener('input',()=>{clearLinkDraft();updateLinkControls();});e('linkPrepare').addEventListener('click',prepareLinks);e('linkReviewSave').addEventListener('click',saveLinkReview);
+  e('linkCopy').addEventListener('click',()=>{updateLinkControls();if(e('linkCopy').disabled)return;e('linkBodyOutput').focus();e('linkBodyOutput').select();try{if(document.execCommand('copy'))txt('linkReviewMessage','修正後本文をコピーしました。ブログは未更新です。');else txt('linkReviewMessage','選択した本文をCtrl+Cでコピーしてください。');}catch(err){txt('linkReviewMessage','選択した本文をCtrl+Cでコピーしてください。');}});
   e('workFilter').addEventListener('change',renderWorkArticles);e('workQuery').addEventListener('input',renderWorkArticles);
   e('classification').addEventListener('change',renderIssues);e('query').addEventListener('input',renderIssues);e('articleFilter').addEventListener('change',renderArticles);
   e('save').addEventListener('click',()=>{
@@ -35943,14 +36423,41 @@ function sbmSiteQualityAuditDialogHtml_(){
     <div class="stats" style="grid-template-columns:repeat(3,1fr)"><div class="stat"><strong id="workTotal">0</strong>確認する記事</div><div class="stat"><strong id="workPrepare">0</strong>限定差分の準備候補記事</div><div class="stat"><strong id="workLinks">0</strong>修正先候補があるリンク案件</div></div>
     <p id="workSummary"></p><p id="workCategories" class="small muted"></p><p class="note">同じ記事の指摘はまとめています。まず現行本文・表示を確認。品質不良・修正必須・自動修正とは判定せず、記事や改善履歴は変更しません。</p>
     <section id="mtPatchSection" hidden>
-      <h2>作成した限定差分（未承認）</h2><p id="mtSummary"></p><p id="mtPatchCount"></p>
+      <h2>作成した限定差分（ブログ未反映）</h2><p id="mtSummary"></p><p id="mtPatchCount"></p>
       <p class="note">HTMLを文字列として比較し、空見出し・対応する空目次親項目等の限定条件に一致した差分だけを準備しました。現在の編集本文・描画は未確認です。これは復元・インポート用のファイルではありません。</p>
       <div class="scroll" style="max-height:420px"><table><thead><tr><th style="width:27%">記事</th><th>修正前・修正後を展開して確認</th><th style="width:20%">状態</th></tr></thead><tbody id="mtPatchRows"></tbody></table></div>
       <div class="actions"><button id="mtSave" disabled>限定差分を保存（JSON）</button></div>
+      <section id="mtReviewSection" class="note" hidden>
+        <h2>差分を判断し、修正本文を準備する</h2>
+        <p id="mtReviewCounts"></p>
+        <p>上の差分を確認し、対象記事を選びます。現在の編集画面でHTML本文の全文をコピーして貼り付けてください。元MTと完全一致しない場合は元の差分を適用しません。「現在の本文を再点検」で本文内容の対応と安全な限定差分を確認できます。</p>
+        <label for="mtReviewArticle">対象記事</label><select id="mtReviewArticle" style="max-width:100%"></select>
+        <label for="mtReviewBody">現在の編集HTML本文（全文）</label>
+        <textarea id="mtReviewBody" spellcheck="false" placeholder="実際の編集HTML本文を貼り付け（公開ページのソース全体ではありません）"></textarea>
+        <div class="row"><button id="mtReviewVerify" class="primary" disabled>貼付本文を照合</button><button id="mtReviewRecheck" disabled>現在の本文を再点検</button><button id="mtReviewApprove" disabled>承認・修正後本文を準備</button><button id="mtReviewHold" disabled>保留</button><button id="mtReviewDecline" disabled>除外</button></div>
+        <p id="mtReviewMessage" class="message" aria-live="polite"></p><section id="mtReviewCurrentPreview" hidden><h3>現在の貼付本文から作り直した差分（未反映）</h3><p class="small muted">赤は修正前、緑は修正後。元MTの差分とは別です。貼付元・記事・表示の確認は管理者が行います。</p><div id="mtReviewCurrentChanges"></div></section>
+        <section id="mtReviewOutputSection" hidden><label for="mtReviewOutput">承認済みの修正後HTML本文（未反映）</label><textarea id="mtReviewOutput" readonly spellcheck="false"></textarea><button id="mtReviewCopy" disabled>修正後本文をコピー</button></section>
+        <p class="small muted">記事・台帳・改善履歴は変更しません。貼付本文が本当に最新かは管理者確認が必要です。本文はこの画面内のみ。対象を切り替えると本文は消去され、再取得には再照合が必要です。判断は画面を閉じると消えるため、必要ならJSONを保存してください。JSONは記事の更新・復元・判断再開用ではありません。</p>
+        <div class="actions"><button id="mtReviewSave" disabled>判断記録を保存（JSON）</button></div>
+      </section>
     </section>
     <details open><summary>記事ごとの作業一覧</summary><div class="row"><select id="workFilter"><option value="">全処置区分</option><option value="PREPARE">限定差分を準備</option><option value="LINK">リンクを確認</option><option value="EDITORIAL">本文・役割を確認</option><option value="VERIFY">取得・管理情報を確認</option></select><input id="workQuery" placeholder="記事ID・記事名・問題を検索"></div>
     <p id="workCount" class="small muted"></p><div class="scroll" style="max-height:430px"><table><thead><tr><th style="width:30%">記事</th><th>確認内容と次にする作業</th><th style="width:20%">対応区分</th></tr></thead><tbody id="workRows"></tbody></table></div></details>
     <details open><summary>同じリンク先のまとめて確認</summary><p id="workLinkInfo" class="small"></p><div class="scroll"><table><thead><tr><th>観測したリンク先</th><th>置換先の確認候補</th><th>判断材料</th></tr></thead><tbody id="workLinkRows"></tbody></table></div></details>
+    <section id="linkReviewSection" class="note" hidden>
+      <h2>年違いの内部リンクをまとめて確認・修正案を準備</h2><p id="linkReviewCount"></p>
+      <p>元MTにある年違いの通常リンク候補だけを確認します。旧URLが404/410、候補先がHTTP 200かつ自己canonical・本文範囲確認済みの場合に限り承認候補にします。埋め込み記法・未特定URLは手動確認に残します。</p>
+      <div class="row"><button id="linkCheckAll" class="primary" disabled>候補の応答をまとめて確認（最大20件）</button><button id="linkStop" disabled>中止</button></div>
+      <label for="linkGroupSelect">確認する旧リンク</label><select id="linkGroupSelect" style="max-width:100%"></select><div id="linkGroupEvidence"></div>
+      <div class="row"><button id="linkGroupApprove" disabled>候補を承認</button><button id="linkGroupHold" disabled>保留</button><span id="linkGroupDecision"></span></div>
+      <section id="linkBodySection" hidden><h3>承認済みリンクを記事単位でまとめる</h3><label for="linkArticleSelect">対象記事</label><select id="linkArticleSelect" style="max-width:100%"></select>
+        <label for="linkBody">現在の編集HTML本文（全文）</label><textarea id="linkBody" spellcheck="false"></textarea><button id="linkPrepare" disabled>承認済みリンクの修正案を準備</button>
+        <pre id="linkPatchPreview" style="white-space:pre-wrap;overflow-wrap:anywhere;"></pre>
+        <section id="linkBodyOutputSection" hidden><label for="linkBodyOutput">修正後HTML本文（未反映）</label><textarea id="linkBodyOutput" readonly></textarea><button id="linkCopy" disabled>修正後本文をコピー</button></section>
+      </section>
+      <p id="linkReviewMessage" class="message" aria-live="polite"></p><p class="small muted">応答の確認は30分以内の観測です。リンク文言と行き先の意味は管理者が確認してください。本文をサーバーに送信せず、出力は未反映。元MTと本文内容の対応、リンク文言・箇所数・通常hrefの形式が合う場合のみ置換します。判断はこの画面のみ。ブログ・台帳・改善履歴は変更しません。</p>
+      <button id="linkReviewSave" disabled>リンク確認・判断記録を保存（JSON）</button>
+    </section>
     <details><summary>サイト全体・参考観測</summary><div id="workSiteTasks"></div><p id="workOptional" class="small"></p><p id="workUnknown" class="small"></p></details>
     <div class="actions"><button id="workSave" disabled>作業一覧を保存（JSON）</button></div><hr>
   </section>
@@ -35968,7 +36475,7 @@ function sbmSiteQualityAuditDialogHtml_(){
   </section>
   <div class="actions"><button id="save" disabled>結果を保存（JSON）</button><button onclick="google.script.host.close()">閉じる</button></div>
   <section id="exportBox" hidden><p class="small muted">ダウンロードされない場合は下の内容をコピーして保存できます。</p><textarea id="exportText" readonly></textarea><button id="copy">JSONをコピー</button></section>
-  <script>`+sbmSiteQualityAuditAggregate_.toString()+'\n'+sbmSiteQualityAuditWorkPlan_.toString()+'\n'+sbmSiteQualityAuditMtRead_.toString()+'\n('+sbmSiteQualityAuditDialogClient_.toString()+')();'+`</script></body></html>`;
+  <script>`+sbmSiteQualityAuditAggregate_.toString()+'\n'+sbmSiteQualityAuditWorkPlan_.toString()+'\n'+sbmSiteQualityAuditHtmlKernel_.toString()+'\n'+sbmSiteQualityAuditMtRead_.toString()+'\n'+sbmSiteQualityAuditPatchVerify_.toString()+'\n'+sbmSiteQualityAuditEditorRecheck_.toString()+'\n'+sbmSiteQualityAuditLinkEligible_.toString()+'\n'+sbmSiteQualityAuditLinkPatch_.toString()+'\n('+sbmSiteQualityAuditDialogClient_.toString()+')();'+`</script></body></html>`;
   return html;
 }
 function sbmSiteQualityAuditOpen(){

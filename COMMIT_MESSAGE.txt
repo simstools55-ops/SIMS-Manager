@@ -1,1 +1,1 @@
-feat(sbm): add local Hatena MT audit and unapproved patch previews (v9.9.0-RC59)
+feat(sbm): group dated internal-link checks and prepare approved article patches (v9.9.0-RC62)

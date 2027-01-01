@@ -113,7 +113,7 @@
   },
   {
     "path": "CHANGELOG.md",
-    "sha256": "23c9d54c5cafccd2d9f4e6424277c0460ac3db66c8f151fa2182ac8f32bb7f67"
+    "sha256": "8175f4faf5c23a295147e4350ddf6f4614790b048d4cf609a1ff9ca208b33bbb"
   },
   {
     "path": "CLEANUP_AUDIT_v9.3.0.md",
@@ -121,7 +121,7 @@
   },
   {
     "path": "COMMIT_MESSAGE.txt",
-    "sha256": "64918af7418f5bbb628b7e33ff7bb03ad2b105d48f9d487b344dd0f3acf4468e"
+    "sha256": "e9857ab90d439b6f24b5cff4ecb2477654045bba9f80c35e59049abdf65e8d37"
   },
   {
     "path": "DEVELOPMENT-NOT-FOR-DEPLOYMENT-v9.2.20.md",
@@ -254,6 +254,18 @@
   {
     "path": "GITHUB-COMMIT-v9.9.0-RC59.txt",
     "sha256": "64918af7418f5bbb628b7e33ff7bb03ad2b105d48f9d487b344dd0f3acf4468e"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.9.0-RC60.txt",
+    "sha256": "efca6d855ee94aa95fca56fec9e81789695c6a3d49be99b715e4290ec3bd2026"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.9.0-RC61.txt",
+    "sha256": "b8df79282cd502a37707c782b56e90088afcb9bfa1058d9a8457393200b4ead7"
+  },
+  {
+    "path": "GITHUB-COMMIT-v9.9.0-RC62.txt",
+    "sha256": "e9857ab90d439b6f24b5cff4ecb2477654045bba9f80c35e59049abdf65e8d37"
   },
   {
     "path": "GITHUB-RELEASE-NOTES-v6.1.42.md",
@@ -1841,7 +1853,7 @@
   },
   {
     "path": "PRODUCT_IDENTITY.json",
-    "sha256": "e1d840521e9a470d7c969b814e999c17795795e63106a85ec20ce2746ca8a80b"
+    "sha256": "6dafc86a87fdbaca4f7fa7cd89dedfcc729cf32ade7439e05e4b0ff8b34dad1d"
   },
   {
     "path": "RC22-REVENUE-INTAKE.md",
@@ -2068,6 +2080,30 @@
     "sha256": "81a625fc0b4ae8499decda2e21274cc09bd1d02bd192a84b8354637b2bafe629"
   },
   {
+    "path": "RC60-HATENA-PATCH-REVIEW.md",
+    "sha256": "4c061f2f4514e54180e10215f2b561944464fa299bdaf020b240b9791588e4d9"
+  },
+  {
+    "path": "RC60-TEST-RESULT.txt",
+    "sha256": "fdcf5561cd1f82be76b925f3b44596782a0af82924e415f19fa7ed11a0aeff92"
+  },
+  {
+    "path": "RC61-HATENA-EDITOR-RECHECK.md",
+    "sha256": "c527414f16efa3aded04db55a614c8d11e6f318b3a0cccd39edd0dc82c9f0022"
+  },
+  {
+    "path": "RC61-TEST-RESULT.txt",
+    "sha256": "e85d1ed3420fb5dd2af065aec345a33b643339bfbf13a3a4e1e23b2022a5868d"
+  },
+  {
+    "path": "RC62-HATENA-LINK-REVIEW.md",
+    "sha256": "dbf41d0771f46a009003f491db32f97ad20ba1647dc462206347f06cc5c47a99"
+  },
+  {
+    "path": "RC62-TEST-RESULT.txt",
+    "sha256": "802e8d5ba131d0b2eae183286ed0cebceed261c571206ae23939f6d165bf16ec"
+  },
+  {
     "path": "RC8_14_SITE_DIAGNOSIS_UNIFIED_FLOW_TEST_RESULT.txt",
     "sha256": "9cbf6faf20f90cd7b44119cf06e38a7480281e456d066700f79d3f1b0b25c70a"
   },
@@ -2257,7 +2293,7 @@
   },
   {
     "path": "README-FIRST.md",
-    "sha256": "4cbf40dad6b639d8a0e3780a76dec3779d6cbc18f38bb00ecad9c09b02402e2b"
+    "sha256": "107e83fa2c7121fd13a021e243aa80f709ae9dbb7b7be6777b9fbe976c653b8c"
   },
   {
     "path": "README-RC8.17.txt",
@@ -2393,11 +2429,11 @@
   },
   {
     "path": "README.md",
-    "sha256": "92058544a3fad46fa91ab07c8af0f9e0585a68c8c0fb957306b9884448746677"
+    "sha256": "dc8ed2db16f95674a76a8102f107a7e9f19ca347481ff0431e2f0493d0f329bd"
   },
   {
     "path": "README.txt",
-    "sha256": "a149e2b9a8b1eb0f0d5a16bf720c353dcf8480bf04fb3a942c92dfa06c9b7a16"
+    "sha256": "0c8d9b6220c8c7bd3128d110e47721fd8b4a528688081d0355f19176ff01ae3a"
   },
   {
     "path": "REGRESSION_v9.6.1.md",
@@ -6176,6 +6212,18 @@
     "sha256": "fe2492db23f1af8be32ed5af7ab866f67cac6b5812d820f5e21b6bd20c77fe99"
   },
   {
+    "path": "RELEASE_NOTES_v9.9.0-RC60.md",
+    "sha256": "4c061f2f4514e54180e10215f2b561944464fa299bdaf020b240b9791588e4d9"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.9.0-RC61.md",
+    "sha256": "c527414f16efa3aded04db55a614c8d11e6f318b3a0cccd39edd0dc82c9f0022"
+  },
+  {
+    "path": "RELEASE_NOTES_v9.9.0-RC62.md",
+    "sha256": "dbf41d0771f46a009003f491db32f97ad20ba1647dc462206347f06cc5c47a99"
+  },
+  {
     "path": "RELEASE_STATUS_v9.6.3.md",
     "sha256": "0e81b9a34c60a3705687b58907de243c125fb8c1aa2f4f68ce3425201212b3f0"
   },
@@ -6421,7 +6469,7 @@
   },
   {
     "path": "VERSION",
-    "sha256": "ed9b6651f08ef8de2a47d8defe539cf9c899a0a9a303f397422e55a50ec5bffd"
+    "sha256": "c8e28c562e7832be68659243fdfecfbd28c5df162fcfa4cc899f7c9a6445cfc1"
   },
   {
     "path": "VERSION-AUDIT-v5.10.1.md",
@@ -6849,11 +6897,11 @@
   },
   {
     "path": "VERSION_POLICY.md",
-    "sha256": "93534815d3e2ecb32da00060a78adea88c3e889666a7edc20cf8c5b7a1de057e"
+    "sha256": "da426c17b1874c771d87c20951f118e8a71c51e9f109c666f670400ff686fa89"
   },
   {
     "path": "apps-script/Code.gs",
-    "sha256": "4146c5519f34405dbfa224a7d6d885a0da0e7e7bb565b77804546c285342a43b"
+    "sha256": "2162d33f1029a96587cf53a4e076c49daa4c8cea151f09a1a6058dadc3bb638e"
   },
   {
     "path": "apps-script/appsscript.json",
@@ -7113,7 +7161,7 @@
   },
   {
     "path": "distribution/README-FIRST.md",
-    "sha256": "92f3f1823da2cb4b296c64e51fd566678dadf2026f641700da58ece200ddab6e"
+    "sha256": "c3fa503de096cc28b5acecc6aefa20e57b9546082cf1ca09a19a169f08e8b683"
   },
   {
     "path": "distribution/TEMPLATE_REFERENCE.json",
@@ -11157,11 +11205,11 @@
   },
   {
     "path": "tests/rc56_site_quality_audit.js",
-    "sha256": "6b53740009ff175c167266cc8a3652f47d21456c365aeabde588b41a517021a5"
+    "sha256": "e47eadba4e9720f2aed7db2ad06437bfcbd69cc7f4ed1f647580720d1d87cba1"
   },
   {
     "path": "tests/rc57_site_quality_admin_access.js",
-    "sha256": "7294de35efbf85857bb8fd4d68e05208e09c995d00b4acedc2a791b46f232798"
+    "sha256": "e8bd971a05f3ff494d87cd7e3c3e073e31ff56c47e1be6792a1e9f7cc42d13ed"
   },
   {
     "path": "tests/rc58_site_quality_work_plan.js",
@@ -11170,6 +11218,18 @@
   {
     "path": "tests/rc59_site_quality_mt.js",
     "sha256": "ff830bbf5545347a70013306db1aee9d86570753ea32658dc64e1633222ce684"
+  },
+  {
+    "path": "tests/rc60_site_quality_patch_review.js",
+    "sha256": "0b0beca99e1b23c26c054dbc2506b854dc530e672c1a98691196638e435a3b29"
+  },
+  {
+    "path": "tests/rc61_site_quality_editor_recheck.js",
+    "sha256": "0b594db68008505c261ee8fcb72b0aa39b8ab8f4b9bcadfed37bfda7f4041d27"
+  },
+  {
+    "path": "tests/rc62_site_quality_link_review.js",
+    "sha256": "20caf139154985fda57d6aafb4c665ece41f545f099b1140f74aadb9b6a993bd"
   },
   {
     "path": "tests/release/test_release_candidate_integrity.py",

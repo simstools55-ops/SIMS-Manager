@@ -26,7 +26,7 @@ function blocked(){
  assert(m.top.includes('sbmDoctorRunHealthCheck'));assert(m.side.includes('sbmDoctorOpenHealthReport'));assert(m.side.includes('sbmRunDailyUpdateManual'));
  assert.throws(()=>c.sbmSidebarRunAction('sbmSiteQualityAuditOpen'),/利用できません/);
  c.sbmSiteQualityAuditOpen();assert.equal(dialogs,0);assert.equal(alerts.length,1);assert(alerts[0][1].includes('管理者専用'));
- for(const fn of [()=>c.sbmSiteQualityAuditInventory(),()=>c.sbmSiteQualityAuditHome('forged'),()=>c.sbmSiteQualityAuditBatch('forged',['A1'])])assert.throws(fn,/管理者専用/);
+ for(const fn of [()=>c.sbmSiteQualityAuditInventory(),()=>c.sbmSiteQualityAuditHome('forged'),()=>c.sbmSiteQualityAuditBatch('forged',['A1']),()=>c.sbmSiteQualityAuditLinkCheck('forged','https://example.com/entry/2026/06/18/050000','A1')])assert.throws(fn,/管理者専用/);
  assert.equal(reads,0);assert.equal(fetches.length,0);assert.equal(writes,0);assert.equal(effectiveReads,0);
 }
 let n=0;function test(name,fn){reset();fn();console.log('PASS '+(++n)+' '+name);}
