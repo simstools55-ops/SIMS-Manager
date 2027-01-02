@@ -1,12 +1,12 @@
 {
   "product": "SIMS Manager",
-  "repository_version": "9.8.0",
+  "repository_version": "9.9.0",
   "template": {
     "name": "SIMS Manager（SBM）配布用マスター",
     "verified_display_version": "9.7.2",
     "status": "RELEASE_MASTER_SYNC_PENDING",
     "distribution_allowed": false,
-    "reference_note": "v9.8.0の配布用マスターへの同期・表示確認・コピー設定確認は未実施。同期後に運営者が配布可否を確定する。"
+    "reference_note": "v9.9.0の配布マスターへの同期・版表示・共有/コピー設定確認は未実施。運営者の最終確認後に配布可能。過去確認版は9.7.2。"
   },
   "distribution_sources": [
     "apps-script/Code.gs",

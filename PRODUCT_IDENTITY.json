@@ -1,12 +1,12 @@
 {
   "product_name": "SIMS-Blog-Manager",
-  "current_version": "9.9.0-RC62",
-  "release_status": "UAT",
-  "notes": "RC62 administrator-only UAT: grouped same-site dated link HTTP evidence, explicit candidate review and per-article fresh quoted href replacement preview. No blog or sheet updates, WXR, reimport or durable approval.",
-  "version": "9.9.0-RC62",
+  "current_version": "9.9.0",
+  "release_status": "RELEASE",
+  "notes": "Unified product source; administrator-only guided site quality audit and explicit history-only registration. Distribution master synchronization and operator approval pending.",
+  "version": "9.9.0",
   "display_name": "SIMS Manager",
   "edition": "UNIFIED",
   "edition_model": "UNIFIED_RUNTIME_LICENSE",
-  "starter_display_version": "9.9.0-RC62",
-  "development_baseline": "9.9.0-RC61"
+  "starter_display_version": "9.9.0",
+  "development_baseline": "9.9.0-RC78"
 }

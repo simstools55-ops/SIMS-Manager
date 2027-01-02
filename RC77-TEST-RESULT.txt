@@ -1,0 +1,62 @@
+SIMS Manager v9.9.0-RC77 — 管理者試験版
+基準 RC76。新規8項目（模擬シート・HTTP・UI・限定ハッシュ再現）、RC76で合格済みの36プログラムの回帰、追加6プログラムの回帰：合格。構文・版整合合格。
+旧版の部分関数抽出テストは新規品質履歴判定ヘルパーを一緒に読み込むよう修正。8本の旧版補助試験はRC76でも失敗する旧版固定条件、必要な引数または実環境モック不足等のため合格対象外。実際のApps Script環境での履歴登録・表示確認は未実施。
+PASS A000291 actual user-supplied current HTML and saved backup, RC77 proof and reverse replay: 18 void differences, one wrapper move, one corrected href. Dates and inventory simulated from supplied evidence; no API or writes.
+
+新規試験
+PASS 1 Proof transfers only commitments, href operations, offsets and dates; exact server replay
+PASS 2 Reject tampered hashes, offsets, links, missing display approval, stale/changed data, original or arbitrary HTML
+PASS 3 Guard / invalid proof / link failure / busy document lock: zero writes
+PASS 4 Only one history row appended; no article or monitoring writes; original ordinary row unchanged
+PASS 5 Idempotent retry and persistent lookup from saved backup (no authenticated blog call for lookup)
+PASS 6 Latest monitoring and Doctor history, Home/statistics, weekly measurement, and recommendation exclusions ignore quality history
+PASS 7 Explicit UI registration only after wrapper public display confirmation; no raw HTML sent; list shows saved receipt
+PASS 8 Reload from same backup; read-only receipt lookup marks registered without requiring article rewrite
+8 RC77 history-only linkage tests passed (local proofs, mocked spreadsheet, HTTP and UI).
+
+RC76回帰対象（各プログラム終了コード0）
+rc40_batch_test.js
+rc42_special_diagnosis.js
+rc43_special_monitor.js
+rc44_normal_cancel_restore.js
+rc45_completed_reservation.js
+rc46_legacy_case_layout.js
+rc47_merge_reference_protection.js
+rc48_review_queue.js
+rc49_legacy_history.js
+rc50_doctor_copy_destination.js
+rc51_writer_publication_checkbox.js
+rc52_home_charts.js
+rc53_writer_registration_receipt.js
+rc54_legacy_observation_reservation.js
+rc55_site_quality_audit.js
+rc56_site_quality_audit.js
+rc57_site_quality_admin_access.js
+rc58_site_quality_work_plan.js
+rc59_site_quality_mt.js
+rc60_site_quality_patch_review.js
+rc61_site_quality_editor_recheck.js
+rc62_site_quality_link_review.js
+rc63_site_quality_link_ai.js
+rc64_site_quality_bulk.js
+rc65_site_quality_atompub.js
+rc66_site_quality_atompub_response.js
+rc67_site_quality_atompub_preflight.js
+rc68_site_quality_atompub_progress.js
+rc69_site_quality_backup_readback.js
+rc70_site_quality_readback_diagnosis.js
+rc71_site_quality_img_closing.js
+rc72_hatena_draft_probe.js
+rc73_hatena_draft_diagnostic.js
+rc74_hatena_manual_queue.js
+rc75_hatena_readback_markup.js
+rc76_hatena_observed_readback.js
+
+追加回帰対象（各プログラム終了コード0）
+monitoring_integrity_v972.test.js
+daily-weekly-bridge-v9.2.108.test.js
+multiwriter-monitoring-completion-v9.2.106.test.js
+revenue_rc36.js
+strategy-work-regression.js
+strategy-registration-regression.js
+PASS: Manager 9.9.0-RC77 / Shared 3.5.0

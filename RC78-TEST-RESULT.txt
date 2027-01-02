@@ -1,0 +1,57 @@
+SIMS Manager v9.9.0-RC78 — 管理者試験版
+基準 RC77。新規6項目（生成HTML構造解析・クライアント実行・模擬RPC・工程/表示/旧手順）、RC77で合格済みの37プログラム、追加6プログラム：全て終了コード0。構文・版整合合格。サーバー側および他機能コードは版番号以外一致。既存DOM ID 179個を維持し、新規39個を追加。RC77の既存登録履歴は変更しない。
+ブラウザー実行ファイルが利用できなかったため、実ブラウザーの描画・スクロールおよび実際のApps Script環境でのRC78画面は未確認。今回の試験は実機UATの代替ではありません。
+PASS 1 Three routes and step guide; switching only changes presentation, no RPC
+PASS 2 MT → link checks/AI judgment → explicit approval; guide jump reopens ancestor; secondary sections folded
+PASS 3 Backup handoff remains below prior stages, previous work collapses and no blog write
+PASS 4 Context-sensitive actions: copy → manual update check → explicit history registration
+PASS 5 Wrapper case: public-display confirmation remains required, detailed evidence folded
+PASS 6 Non-standard site retains public and MT/manual paths; API resume disabled
+
+RC77回帰対象（各プログラム終了コード0）
+rc40_batch_test.js
+rc42_special_diagnosis.js
+rc43_special_monitor.js
+rc44_normal_cancel_restore.js
+rc45_completed_reservation.js
+rc46_legacy_case_layout.js
+rc47_merge_reference_protection.js
+rc48_review_queue.js
+rc49_legacy_history.js
+rc50_doctor_copy_destination.js
+rc51_writer_publication_checkbox.js
+rc52_home_charts.js
+rc53_writer_registration_receipt.js
+rc54_legacy_observation_reservation.js
+rc55_site_quality_audit.js
+rc56_site_quality_audit.js
+rc57_site_quality_admin_access.js
+rc58_site_quality_work_plan.js
+rc59_site_quality_mt.js
+rc60_site_quality_patch_review.js
+rc61_site_quality_editor_recheck.js
+rc62_site_quality_link_review.js
+rc63_site_quality_link_ai.js
+rc64_site_quality_bulk.js
+rc65_site_quality_atompub.js
+rc66_site_quality_atompub_response.js
+rc67_site_quality_atompub_preflight.js
+rc68_site_quality_atompub_progress.js
+rc69_site_quality_backup_readback.js
+rc70_site_quality_readback_diagnosis.js
+rc71_site_quality_img_closing.js
+rc72_hatena_draft_probe.js
+rc73_hatena_draft_diagnostic.js
+rc74_hatena_manual_queue.js
+rc75_hatena_readback_markup.js
+rc76_hatena_observed_readback.js
+rc77_quality_repair_history.js
+
+追加回帰対象（各プログラム終了コード0）
+monitoring_integrity_v972.test.js
+daily-weekly-bridge-v9.2.108.test.js
+multiwriter-monitoring-completion-v9.2.106.test.js
+revenue_rc36.js
+strategy-work-regression.js
+strategy-registration-regression.js
+PASS: Manager 9.9.0-RC78 / Shared 3.5.0

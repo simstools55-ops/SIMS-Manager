@@ -20,7 +20,7 @@ function scenario(mutate){let writes=0;
  sbmRowsAsObjects_:sheet=>sheet==='EFFECT'?effects:histories,SBM_SHEETS:{EFFECT:'EFFECT',FEEDBACK_HISTORY:'HISTORY'},
  sbmDoctorFindHistoryByIdForSelectedEffect_:id=>histories.find(h=>h['改善履歴ID']===id),sbmMonitoringLifecycleFromHistory_:h=>h.life,
  sbmDoctorWorkflowWriteMeta_:(_,patch)=>{Object.assign(meta,patch);writes++},sbmNowText_:()=> '2026-11-10'};
- vm.createContext(ctx);vm.runInContext(fn,ctx,{timeout:2000});return {run:()=>ctx.sbmStrategyVerifyMonitoringAndComplete(CASE),state,get writes(){return writes}};
+ vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf("function sbmSiteQualityRepairHistory_("),source.indexOf("function sbmRowsAsObjects_("))+fn,ctx,{timeout:2000});return {run:()=>ctx.sbmStrategyVerifyMonitoringAndComplete(CASE),state,get writes(){return writes}};
 }
 let count=0;function test(label,modify,expected){const x=scenario(modify),r=x.run();assert.equal(r.ok,expected,r.message);assert.equal(x.writes,expected?1:0);if(expected){assert.equal(x.state.meta.status,'COMPLETED');assert.equal(x.state.meta.strategy_monitoring_status,'VERIFIED_ACTIVE')}else assert.equal(x.state.meta.status,modify&&label==='incorrect workflow state cannot complete'?'WORK_REQUEST_READY':'MONITORING_SETUP_PENDING');console.log('PASS',label);count++}
 test('two verified active histories complete the strategy',null,true);

@@ -22,11 +22,14 @@ function menus(){
 }
 function blocked(){
  assert.equal(c.sbmSpecialDiagnosisAllowed_(),false);assert.equal(c.sbmSiteQualityAuditAdminAllowed_(),false);
- const m=menus();assert(!m.top.includes('sbmSiteQualityAuditOpen'));assert(!m.side.includes('sbmSiteQualityAuditOpen'));
+ const m=menus();assert(!m.top.includes('sbmSiteQualityAuditOpen'));assert(!m.side.includes('sbmSiteQualityAuditOpen'));assert(!m.top.includes('sbmHatenaDraftProbeOpen'));assert(!m.side.includes('sbmHatenaDraftProbeOpen'));
  assert(m.top.includes('sbmDoctorRunHealthCheck'));assert(m.side.includes('sbmDoctorOpenHealthReport'));assert(m.side.includes('sbmRunDailyUpdateManual'));
  assert.throws(()=>c.sbmSidebarRunAction('sbmSiteQualityAuditOpen'),/利用できません/);
+ assert.throws(()=>c.sbmSidebarRunAction('sbmHatenaDraftProbeOpen'),/利用できません/);
+ assert.throws(()=>c.sbmHatenaDraftProbeRun('fake','test','secret-example','CREATE_ONE_PRIVATE_TEST_DRAFT_ONLY'),/停止/);
+ assert.throws(()=>c.sbmHatenaDraftDiagnosticRead('fake','test','secret-example','123','12345678-1234-1234-1234-123456789012'),/管理者専用/);
  c.sbmSiteQualityAuditOpen();assert.equal(dialogs,0);assert.equal(alerts.length,1);assert(alerts[0][1].includes('管理者専用'));
- for(const fn of [()=>c.sbmSiteQualityAuditInventory(),()=>c.sbmSiteQualityAuditHome('forged'),()=>c.sbmSiteQualityAuditBatch('forged',['A1']),()=>c.sbmSiteQualityAuditLinkCheck('forged','https://example.com/entry/2026/06/18/050000','A1')])assert.throws(fn,/管理者専用/);
+ for(const fn of [()=>c.sbmSiteQualityAuditInventory(),()=>c.sbmSiteQualityAuditHome('forged'),()=>c.sbmSiteQualityAuditBatch('forged',['A1']),()=>c.sbmSiteQualityAuditLinkCheck('forged','https://example.com/entry/2026/06/18/050000','A1'),()=>c.sbmSiteQualityAuditHatenaReadPage('forged','user','secret-example',null,['A1']),()=>c.sbmSiteQualityAuditHatenaReadMember('forged','user','secret-example','A1','123'),()=>c.sbmSiteQualityAuditRepairHistoryLookup('forged',[{}]),()=>c.sbmSiteQualityAuditRegisterRepairHistory('forged','user','secret-example',{})])assert.throws(fn,/管理者専用/);
  assert.equal(reads,0);assert.equal(fetches.length,0);assert.equal(writes,0);assert.equal(effectiveReads,0);
 }
 let n=0;function test(name,fn){reset();fn();console.log('PASS '+(++n)+' '+name);}
@@ -42,12 +45,13 @@ test('既存の許可リストの区切りとメール正規化をそのまま�
  for(const ed of ['FULL','S3']){
    edition=license.edition=ed;assert(c.sbmSpecialDiagnosisAllowed_());assert(c.sbmSiteQualityAuditAdminAllowed_());const m=menus();
    assert.equal(m.top.filter(x=>x==='sbmSiteQualityAuditOpen').length,1);assert.equal(m.side.filter(x=>x==='sbmSiteQualityAuditOpen').length,1);
-   c.sbmSidebarRunAction('sbmSiteQualityAuditOpen');
+   assert.equal(m.top.filter(x=>x==='sbmHatenaDraftProbeOpen').length,1);assert.equal(m.side.filter(x=>x==='sbmHatenaDraftProbeOpen').length,1);
+   c.sbmSidebarRunAction('sbmSiteQualityAuditOpen');c.sbmSidebarRunAction('sbmHatenaDraftProbeOpen');
    const inv=c.sbmSiteQualityAuditInventory();
    const home=c.sbmSiteQualityAuditHome(inv.token),batch=c.sbmSiteQualityAuditBatch(inv.token,['A1']);
    assert.equal(home.reachability.requests,2);assert.equal(batch.results[0].status,'CHECKED');
  }
- assert.equal(dialogs,2);assert.equal(fetches.length,8);assert.equal(writes,0);
+ assert.equal(dialogs,4);assert.equal(fetches.length,8);assert.equal(writes,0);
 });
 test('管理者でも失効・24h超過・Starterキャッシュ・日次実行中は停止',()=>{
  for(const invalid of [{status:'INACTIVE',edition:'FULL',ageMs:1},{status:'ACTIVE',edition:'FULL',ageMs:25*3600000},{status:'ACTIVE',edition:'STARTER',ageMs:1}]){
@@ -68,7 +72,10 @@ test('トップページ取得後の権限取消は固定ページ取得前の�
  finally{c.UrlFetchApp.fetch=original;}
 });
 test('別の管理者許可設定を新設しない。監査専用コードに業務書込・ライセンス更新・トリガ作成なし',()=>{
- const part=code.slice(code.indexOf(' * RC55: Site Quality Audit'));
+ const whole=code.slice(code.indexOf(' * RC55: Site Quality Audit'));
+ const start=whole.indexOf('function sbmSiteQualityAuditRegisterRepairHistory('),end=whole.indexOf('function sbmSiteQualityAuditDialogClient_()',start);assert(start>=0&&end>start);
+ const writer=whole.slice(start,end);assert.equal((writer.match(/\.setValues\s*\(/g)||[]).length,1);assert(!/\.setProperty\s*\(|\.appendRow\s*\(|ScriptApp\.|DriveApp\.|method:\s*['\"](?:put|post|delete)/i.test(writer));
+ const part=whole.slice(0,start)+whole.slice(end);
  assert(part.includes('return sbmSpecialDiagnosisAllowed_();'));
  assert(!/\.set(?:Value|Values|Property|Properties)\s*\(|\.appendRow\s*\(|ScriptApp\.|DriveApp\.|sbmLicenseRc4Check_\s*\(/.test(part));
  assert.equal(writes,0);

@@ -154,7 +154,10 @@ test('画面のscript構文・ボタン・エスケープ方針確認',()=>{
  assert(!script.includes('innerHTML'));assert(script.includes('textContent'));
 });
 test('監査コードに業務書き込み・ライセンス更新・トリガ作成の呼び出しなし',()=>{
- const part=code.slice(code.indexOf(' * RC55: Site Quality Audit'));
+ const whole=code.slice(code.indexOf(' * RC55: Site Quality Audit'));
+ const start=whole.indexOf('function sbmSiteQualityAuditRegisterRepairHistory('),end=whole.indexOf('function sbmSiteQualityAuditDialogClient_()',start);assert(start>=0&&end>start);
+ const writer=whole.slice(start,end);assert.equal((writer.match(/\.setValues\s*\(/g)||[]).length,1);assert(!/\.setProperty\s*\(|\.appendRow\s*\(|ScriptApp\.|DriveApp\.|method:\s*['\"](?:put|post|delete)/i.test(writer));
+ const part=whole.slice(0,start)+whole.slice(end);
  assert(!/\.set(?:Value|Values|Property|Properties)\s*\(|\.appendRow\s*\(|ScriptApp\.|DriveApp\.|sbmPersistDailyRuntime_\s*\(|sbmLicenseRc4Check_\s*\(/.test(part));
  assert.equal(writes,0);
 });

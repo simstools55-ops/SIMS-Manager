@@ -18,7 +18,7 @@ const ctx={
   sbmEscapeHtml_:x=>String(x||'').replace(/</g,'&lt;'),
   sbmDetailDash_:x=>x||'—',sbmArticleDetailStateAdvice_:()=> 'advice',sbmArticleDetailActionSpec_:()=>({type:'NONE'}),sbmArticleDetailUserOverrideSpec_:()=>({eligible:true,label:'通常改善',note:'通常'}),sbmHistoryDateOnlyText_:x=>x||''
 };
-vm.createContext(ctx);vm.runInContext(section('function sbmSpecialDiagnosisAllowed_(){','/**\n * シート作成・修復完了ナビゲーター'),ctx);
+vm.createContext(ctx);vm.runInContext(section('function sbmSiteQualityRepairHistory_(h){','function sbmRowsAsObjects_(sheetName)'),ctx);vm.runInContext(section('function sbmSpecialDiagnosisAllowed_(){','/**\n * シート作成・修復完了ナビゲーター'),ctx);
 const auth=()=>ctx.sbmSpecialDiagnosisAllowed_(),html=()=>ctx.sbmArticleDbDetailHtml_(article),call=(n='調べてほしい')=>ctx.sbmCreateSpecialDiagnosisRequest(article.ArticleID,article['記事URL'],n);
 let n=0;function test(name,fn){fn();console.log('PASS '+(++n)+' '+name);}
 test('デフォルト無効・通常HTMLに特別診断なし',()=>{assert(!auth());assert(!html().includes('specialNote'));assert(html().includes('通常改善'));assert.throws(call);assert.equal(requests.length,0)});

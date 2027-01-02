@@ -1,0 +1,401 @@
+SIMS Manager v9.9.0-RC67 管理者専用・個別原文GET検証とバックアップ
+基準 RC66。実環境2記事3箇所準備、1記事保留、未更新。
+新規6項目、旧26プログラム回帰、実MTと模擬HTTP再現試験合格。実XML構文はローカルXMLパーサ、GASとHTTPとUIはモック。実環境個別APIの接続・ETag区分は未確認。
+
+rc40_batch_test.js.log
+RC40 batch parser/evaluator: PASS (partial success, duplicate, preview error, envelope errors)
+
+rc42_special_diagnosis.js.log
+PASS 1 デフォルト無効・通常HTMLに特別診断なし
+PASS 2 登録済み管理者のみ表示・大文字小文字正規化
+PASS 3 非管理者は画面も直接呼出も拒否
+PASS 4 メール不明・Session例外は拒否
+PASS 5 Starterと無効ライセンスは拒否
+PASS 6 空欄・長さ超過・非文字拒否
+PASS 7 日次中・排他不可・記事照合失敗
+PASS 8 管理対象外・モニター中・未完了通常改善拒否
+PASS 9 履歴不整合・再診予約・追加診断・既存Case拒否
+PASS 10 正しい管理者依頼は標準ルートへ・再クリック拒否
+PASS 11 意見を既存chief_complaintに記載し仮説と区別
+11 focused mock tests passed
+SBM_DOCTOR_REQUEST_SAVE_TIMING build_payload stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING validate_payload stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING serialize_payload stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING remember_last_request stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING upsert_case stage_ms=0 total_ms=0
+SBM_DOCTOR_REQUEST_SAVE_TIMING save_workflow stage_ms=1 total_ms=1
+SBM_DOCTOR_REQUEST_SAVE_TIMING show_copy_dialog stage_ms=0 total_ms=1
+PASS 12 実依頼生成・V2検証・保存経路（外部I/O模擬）
+RC41 daily Growth interval preserved
+
+rc43_special_monitor.js.log
+PASS 1 確認は厳密なboolean、確認後のみ監視中に許可。旧履歴と予約は未変更
+PASS 2 再診・他処置・管理対象外・不整合の競合は引き続き拒否
+PASS 3 警告本文とチェックの表示、非モニターは隠す、JS構文
+PASS 4 実依頼契約：通常は測定ロック、特別診断は確認済みの場合だけ処置許可
+PASS 5 依頼の確定情報を保存し、未完了整理から保護
+PASS 6 Writer依頼を保存しても記事管理を改善中へ上書きしない
+PASS 7 未公開：COMPLETEDでも確認なしでは登録・測定切替しない
+PASS 8 公開確認済み：新履歴登録→推移確認→旧履歴終了、測定サイクルを変更
+PASS 9 RC53: 確定通知は新履歴・推移・旧履歴終了・Case保存とflushの後、整理の前だけ
+PASS 10 公開準備完了JSON：実際の公開チェックが測定切替の唯一の条件
+PASS 11 修正不要：旧測定継続。再登録でも測定を作らない
+PASS 12 aDoctorのWAIT/KEEPは旧測定を終了・追加開始しない
+PASS 13 通常Writerの公開判定は変更しない
+PASS 14 WAITでaDoctorが明示した再診日は現行測定を変えず予約を保持
+PASS 15 日次未完了整理で特別診断と旧測定の明示予約だけを残す
+15 RC43 tests passed (GAS I/O mocked)
+
+rc44_normal_cancel_restore.js.log
+PASS 1 実例相当：RC43で誤起動を取りやめた完了記事を完了へ復元
+PASS 2 期限経過なら未着手、開始前未着手なら過去の完了履歴があっても未着手
+PASS 3 改善履歴のない未着手記事の旧取りやめのみ復元
+PASS 4 未完了通常改善・活動中Doctor・再診・モニターを保護
+PASS 5 対象の誤照合・管理対象外・急落・理由違い・取消証跡なしは変更しない
+PASS 6 保存済み結果・高度な処置は禁止。Writer依頼済みでも未公開明示かつ記録なしなら復元
+PASS 7 特別診断の改善中エラーは現在状態、既存作業再開、取りやめ、再依頼を明記
+PASS 8 正常取消：実取消入口を通して完了復元・日付保持・二重取消耐性
+PASS 9 特別診断から旧取消状態を復元、正規の依頼へ進む（履歴は変更しない）
+PASS 10 日次整合で旧取りやめのみ復元、通常の履歴保護は維持
+PASS 11 競合ありの取消は履歴・記事状態に書き込まない
+PASS 12 改善ナビ初回に状態を保存、再開では上書きせず、取りやめUIの生成JS構文
+12 RC44 local mock tests passed
+
+rc45_completed_reservation.js.log
+PASS 1 実例相当：記事完了・処置完了・同一履歴COMPLETEDなら旧通常測定日をブロックに使わない
+PASS 2 診断予約を自動抹消しない：入力のケースと履歴は変更なし
+PASS 3 WAIT/MONITORの実予約・SPECIAL_MONITOR_KEEPは期限前後とも保護
+PASS 4 曖昧な予約意思・破損JSON・処置未完了は解除しない
+PASS 5 履歴なし・ID/URL不一致・重複・未完了・再診必要は保護
+PASS 6 新規診断・通常改善・緊急・モニターの既存ゲート維持
+PASS 7 予約エラーには日付と具体的な確認手順を含める
+PASS 8 特別診断入口から依頼生成へ進む：二重受付は拒否
+8 RC45 focused tests passed (GAS I/O mocked)
+
+rc46_legacy_case_layout.js.log
+PASS 1 実データの旧列配置を匿名化して再現：RC46で特別診断可能、RC45では拒否
+PASS 2 Apps Script getValuesのDate型でも通る
+PASS 3 表示日時文字列の旧配置でも通る
+PASS 4 旧データ・記事・履歴に一切書き込まない
+PASS 5 誤照合・不明な列ずれ・不適切な時系列は保護
+PASS 6 本当の予約再診・未完了案件は維持
+PASS 7 通常配置の完了済み履歴を引き続き許可
+PASS 8 特別診断の実入口から通常の依頼生成に到達し、重複受付を拒否
+8 RC46 focused tests passed (GAS I/O mocked)
+
+rc47_merge_reference_protection.js.log
+PASS 1 実例の匿名化再現：RC46は5件を誤って対象・改善中、RC47は2件だけ
+PASS 2 旧5件入りの保存依頼でも明示された実対象だけ状態を変更
+PASS 3 依頼に明示ペアがある場合も混入した参照記事の書込を防ぐ
+PASS 4 文章からだけ推測した旧形式は依頼を維持、症例記事以外を更新しない
+PASS 5 不完全なmerge_targetは明示ペアとして扱わない
+PASS 6 ID・URL不一致、自己統合、存在しない記事は依頼を拒否
+PASS 7 URLのみの明示ペアでも記事管理で解決される
+PASS 8 既存merge_planを優先、連続統合の現在Stepのみ更新
+PASS 9 利用者が選択した2記事のWriter統合引継ぎも維持
+PASS 10 モニター中特別診断の既存保護を維持
+PASS 11 旧依頼の再開表示は明示ペアを優先（通常保存・要約保存）
+PASS 12 長文依頼の要約保存・ケース進捗を維持し、参照状態保護
+PASS 13 正常なaMerge結果から復元する完了対象は統合先・吸収記事のみ
+PASS 14 Doctor結果が壊れた旧案件でも既存の保存済み役割表示を失わない
+14 RC47 focused tests passed (GAS I/O mocked)
+
+rc48_review_queue.js.log
+PASS 1 旧follow_upの42日予約を認識
+PASS 2 KEEP+WAIT+明示MONITORの旧予約を認識
+PASS 3 旧Writerの通常測定日と明示requiredを区別
+PASS 4 通常KEEP終結・日付だけ・キャンセル・不正日付は予約にしない
+PASS 5 13件の構成を匿名化再現：期限到来2、未来1、旧10
+PASS 6 旧3回測定済み・期限経過は記録を作らず終了、未到来は観察継続
+PASS 7 検証済み比較・重大損失を保護、軽微な変化なら終了、未完測定は継続
+PASS 8 管理対象外・緊急・不明な理由・未完了処置・不明予約・破損計画を保護
+PASS 9 ID/URL/履歴の不一致・旧サイクル・未完了を安全側へ
+PASS 10 旧Writer完了済みの通常日付は解除、真正の予約は維持
+PASS 11 履歴パッチは測定・診断を変更せず旧結果を保持。特別診断ロック解除
+PASS 12 今日の改善：明示の期限到来だけ表示、延期予約・旧データ不足だけでは表示しない
+PASS 13 予約の期日到達・未到来・90日保護と完了履歴のモニター残留対応
+PASS 14 日次実処理モック：1件完了・1件復元・2件再診維持、再実行で二重変更なし
+PASS 15 予約がある正規4週測定は数値を記録して観察を継続（予約なしは従来どおり完了）
+PASS 16 日次未完了整理で明示Writer予約のCase・Workflowを残す
+PASS 17 登録直後の未完了整理でも現在の明示予約を消さない
+17 total RC48 focused tests passed
+
+rc49_legacy_history.js.log
+PASS 1 空欄の旧計画と破損JSONを区別
+PASS 2 IDのない旧2行：測定・旧判定は保持して古い下書きを終了、記録識別IDを付与
+PASS 3 履歴欠落の旧Doctorと同日完了Writerの一意なIDを復旧、予約でなければ終了
+PASS 4 旧Doctorの60日再診・明示予定日・Writer後42日再診を保護
+PASS 5 統合登録済みの明示再診を保護し、照合不一致のMerge結果は予約にしない
+PASS 6 古い未測定行が現在のID付き改善を妨げない。正規計画・測定を変更しない
+PASS 7 誤結合防止：内容不一致・別URL・同日違い・異なるDoctor・重複ID・未完了・効果表示中
+PASS 8 既存の再診予定が不明・履歴計画破損の場合は整理しない
+PASS 9 対象13件と同じ匿名化構成の日次処理：9件終了、3件再診、1件観察へ復帰
+9 RC49 focused tests passed
+
+rc50_doctor_copy_destination.js.log
+PASS actual generated browser scripts syntax
+PASS WRITER label, direct/async copy and unchanged payload
+PASS MERGE label, direct/async copy and unchanged payload
+PASS ADDITIONAL_DIAGNOSIS label, direct/async copy and unchanged payload
+PASS CREATOR label, direct/async copy and unchanged payload
+PASS RESTORE label, direct/async copy and unchanged payload
+PASS UNKNOWN label, direct/async copy and unchanged payload
+PASS clipboard rejection reports failure
+PASS empty request reports failure
+PASS registration, legacy registration and follow-up share destination; fallback helper uses it
+
+rc51_writer_publication_checkbox.js.log
+PASS generated dialog browser syntax
+PASS unchecked: server receives false, publication guard rejects, retry enabled
+PASS checked: actual server receiver gets true and unchanged PUBLIC_OK_READY JSON
+PASS follow-up: current referral identity is used
+PASS wrong special-diagnosis case is rejected before storage
+PASS legacy blank referral still uses actual checkbox without invented identity
+
+rc52_home_charts.js.log
+PASS 1 84暦日・境界を含む、旧日付と未来を除外、実履歴は不変
+PASS 2 並び順・同日重複・実日付のDate型・空欄/不正日付/部分行の除外
+PASS 3 84件以上・年越し・未取得日なし
+PASS 4 データなし・直近の取得なし・全値ゼロの実履歴
+PASS 5 旧版レイアウトから再構築：旧円グラフと凡例を除去、監視・メッセージ保持
+PASS 6 5状態の件数・割合・棒は全記事共通の最大値、配色は記事ランクと異なる
+PASS 7 0件時は棒を消し、0.0%で割り算エラーなし
+SBM_V963_RANK_NATIVE {"rows":84,"objectVerified":true,"visualVerified":false}
+SBM_V963_RANK_NATIVE {"rows":28,"objectVerified":true,"visualVerified":false}
+SBM_V963_RANK_NATIVE {"rows":0,"objectVerified":true,"visualVerified":false}
+PASS 8 記事ランク棒グラフ：右7列・最大84本・およそ週次目盛・色保持・重複なし・履歴なしで撤去
+SBM_V963_RANK_NATIVE {"rows":1,"objectVerified":true,"visualVerified":false}
+PASS 9 実Home更新経路：旧円グラフ撤去、補助データのみ書込、日次後の配置延期、状態カウント維持
+9 RC52 focused Home tests passed (GAS I/O mocked)
+
+rc53_writer_registration_receipt.js.log
+PASS 1 正常応答は従来通り、公開確認と紹介状を保持、同じ操作IDを作成
+PASS 2 90秒を超えた直接応答を無視しない。処理中の再クリックと遅い照会応答を保護
+PASS 3 直接応答消失時、同一操作DONEの照会で登録完了に復帰、後から届くコールバックは二重描画しない
+PASS 4 COMMITTEDは測定登録済み・後処理中。誤って再登録を促さずDONEで完了
+PASS 5 通信エラーでも再送せず照会。未登録と確認できた明示エラーのみ再入力可能
+PASS 6 登録確定後の後処理エラーでは再登録禁止。直接結果でも照会結果でも同一
+PASS 7 12回の照会が不明なら再確認のみ許可、同じ操作を照会し新規登録はゼロ
+PASS 8 照会の無応答も20秒で解放、次回照会・遅延応答で状態を壊さない
+PASS 9 不正・空の操作ID・キャッシュなしはUNKNOWN、登録に影響しない
+PASS 10 実サーバー受信経路のRUNNING→COMMITTED→DONE、同一ユーザーの操作ID照会のみ、登録一回
+PASS 11 確定後エラーにも確定情報を付与、キャッシュ障害・旧5引数経路を妨げない
+11 RC53 focused tests passed (GAS / browser I/O mocked)
+
+rc54_legacy_observation_reservation.js.log
+PASS 1 実例匿名化：旧治療計画に明示日、引継ぎに28日、完了履歴の再診を認識
+PASS 2 日次再診の状態復元と今日の改善への表示、再実行で重複なし、予約と履歴は無変更
+PASS 3 真正の予約は特別診断で上書きせず、日次処理と再診の案内を明示
+PASS 4 普通のWriter測定日、日付だけ、日時不一致、診断識別違い、相反する意図は旧予約扱いしない
+PASS 5 他の履歴・管理対象外・進行中・急落は予約で上書きしない
+PASS 6 90日再評価で未着手に戻された旧観察のみ予約を復帰し、無関係な未着手は保護
+PASS 7 通常の旧Writer測定完了は引き続き解放、真正の予約とは区別
+7 RC54 focused tests passed (GAS I/O mocked)
+
+rc55_site_quality_audit.js.log
+PASS 1 対象・検索露出待ちを含む／対象外・不正・別サイトを区別
+PASS 2 同一ID・同一URL・スラッシュ別名の重複候補は取得しない
+PASS 3 安全な取得範囲：公開HTTPS、設定のパス内、任意クエリ・認証・IP・経路操作を拒否
+PASS 4 URL identity preserves query/trailing slash/path case and resolves relative URL/fragment
+PASS 5 同一ページIDは全静的HTMLで観測、正常アンカーと#top・テキストフラグメントを誤検出しない
+PASS 6 欠落IDの出現ごとに要確認、自己参照は要確認、重複IDと空見出しは取得HTML事実
+PASS 7 目次内アンカーを検査、ナビ等は本文記事リンクに含めない
+PASS 8 空TOCは候補のみ、目次がないこと自体は不合格にしない
+PASS 9 属性の引用符や >、HTMLエンティティ、画像alt、script・commentの偽アンカーに対応
+PASS 10 未知テーマ・複数本文・異なるcanonical/base・異常HTMLは本文未確認
+PASS 11 Cocoon/はてな型本文構造、FAQ・表の観測だけで合否判定しない
+PASS 12 URL別名を同一視せず、外部リンクを取得対象へ追加しない
+PASS 13 リンクグラフ・別記事アンカー：exact URL、未取得、欠落を明確に区別
+PASS 14 同一構成・本文・タイトルは候補組、未観測を孤立断定しない
+PASS 15 ライセンス不明・期限切れ・日次実行中は読み取り検査開始も拒否、修復しない
+PASS 16 取得リクエスト改変・超過・重複・記事管理変更はfetch前に拒否
+PASS 17 取得はexact registered URL、GET、リダイレクト禁止、本文・履歴へ書込なし
+PASS 18 429/503/通信失敗で後続取得停止。404・403・非HTMLは未確認として返す
+PASS 19 ホーム基盤リンク候補：RC56互換、安全な固定ページのみ取得
+PASS 20 サイズ上限・ID長上限で未確認範囲を明示
+PASS 21 RC57互換：管理者Full/S3のみメニュー表示、精密診断の制限維持
+PASS 22 画面のscript構文・ボタン・エスケープ方針確認
+PASS 23 監査コードに業務書き込み・ライセンス更新・トリガ作成の呼び出しなし
+PASS 24 画面の実操作シミュレーション：取得開始、中止、残り再開、結果JSON保存
+24 RC55 focused tests passed (GAS/network mocked).
+
+rc56_site_quality_audit.js.log
+PASS 1 管理タイトル未取得・仮表示と代替タイトルを正確に区別
+PASS 2 実際の読取列取得：H1タイトル・SEOタイトル・仮表示を読取専用で取得
+PASS 3 単一H1候補は静的観測のみ。複数・空・不在は仮定しない
+PASS 4 管理タイトルの確認候補は記事品質の指摘から分離。仮表示同士の同一タイトルを誤検出しない
+PASS 5 類似パターンと完全一致を分け、短い構成は比較不能と明示
+PASS 6 候補ペアの出力上限と総件数を分離し、決定的に上位を抽出
+PASS 7 全対象取得／一部取得／リンク抽出不完全を区別し、未観測リストを孤立扱いしない
+PASS 8 取得ゼロの場合に全範囲・本文リンクの検査完了と表示しない
+PASS 9 安全な固定ページのURL許可：同一サイト・役割一致・スラッグのみ
+PASS 10 4役割最大4件・同種は先頭の安全候補のみ・外部や任意経路は絶対取得しない
+PASS 11 HTTP200・404/410・302・403・非HTMLを区別し内容正常/不存在を断定しない
+PASS 12 任意base hrefおよび候補なし／外部リンクのみはサイト基盤到達未確認
+PASS 13 固定ページ取得429・503・その他5xx・通信エラーで後続を止める
+PASS 14 ホーム取得後に日次開始／登録対象変更があれば固定ページGET前に停止
+PASS 15 照会トークン偽造時にはホームも固定ページも取得しない
+PASS 16 優先確認の順序、根拠数、未確認・管理候補を区別し、広告リンクを必須判定しない
+1000 articles comparison simulated: 306ms
+PASS 17 最大1000記事でペア比較の件数・出力上限と実行時間を検証
+PASS 18 画面の新しい一覧と安全停止、JSONに全候補の出力
+18 RC56 focused tests passed (GAS/network mocked).
+
+rc57_site_quality_admin_access.js.log
+PASS 1 管理者設定なしは既存Fullでも非表示・実行拒否（初期値OFF）
+PASS 2 一般Full利用者は非表示・全入口拒否
+PASS 3 一般S3利用者は非表示・全入口拒否、S3機能を維持
+PASS 4 スターターは管理者メール一致でも対象外、従来健康診断は維持
+PASS 5 アクティブ利用者のメール不明、取得例外は拒否。所有者権限へのフォールバックなし
+PASS 6 Script Properties読取例外は安全側に停止
+PASS 7 既存の許可リストの区切りとメール正規化をそのまま使用。Full/S3管理者は両メニュー各1件
+PASS 8 管理者でも失効・24h超過・Starterキャッシュ・日次実行中は停止
+PASS 9 監査中に管理者の許可を外した場合、既に取得したトークンを使っても以降の照会不可
+PASS 10 トップページ取得後の権限取消は固定ページ取得前の再照合で停止
+PASS 11 別の管理者許可設定を新設しない。監査専用コードに業務書込・ライセンス更新・トリガ作成なし
+11 RC57 admin authorization tests passed (GAS I/O mocked).
+
+rc58_site_quality_work_plan.js.log
+PASS 1 記事単位で統合・区分は重複計数・ID重複は参照の判断を優先
+PASS 2 同じ旧URLを記事と箇所数で集約し、年だけ前年の完全一致候補を表示
+PASS 3 埋め込み候補は接尾辞除去先の完全一致を使い、処置を確定しない
+PASS 4 ファイル内部の置換URL・承認済み差分・タイトルは権威として採用しない
+PASS 5 対象外・未登録・照合不能を別計数し、対象外記事へ処置を設定しない
+PASS 6 同じ旧URLが現在台帳に存在する場合は年違い候補を提示しない
+PASS 7 完全一致のみ。候補が台帳にのみ存在し、元解析記事一覧にない場合は候補にしない
+PASS 8 別ブログ・重複URL・下書き候補・未登録の指摘・形式違いを拒否
+PASS 9 一致記事なしは停止、プロトタイプの不明分類は処置なし
+PASS 10 全件静的検査でない場合、本文リンク未観測を記事改善候補にしない
+PASS 11 ライブ監査における確認事実と要確認・未確認を分類、出力上限は明示
+PASS 12 ライブの取得HTMLから空見出し等の事実を確認できない場合は差分準備へ分類しない
+PASS 13 全件取得の本文発受リンク未観測だけを任意編集候補にする。類似ペアは一括修正にしない
+PASS 14 最大5000件を超える解析一覧・20000件を超える指摘は拒否
+PASS 15 管理者再照合→ブラウザー内ファイル読込→絞込→作業JSON保存（ファイルをサーバーに送信するRPCなし）
+PASS 16 権限取消・台帳変更時はファイル読込前に拒否
+PASS 17 サイズ超過でRPCも読込もしない
+17 RC58 work plan tests passed (GAS/browser I/O mocked).
+
+rc59_site_quality_mt.js.log
+PASS 1 MTの公開・下書きと台帳対象外の分離、ファイル全体SHA256
+PASS 2 空H1と空目次の親項目だけを除去し全子項目保持、本文ハッシュ・UTF16オフセットを検証
+PASS 3 末尾空見出しの重複IDのみに限定、内容が異なる重複IDは差分なし
+PASS 4 年違いリンクは作業候補だけ、置換差分は生成しない
+PASS 5 空見出しでも目次の親形状が不明・複数・意図的なリンクなら作成を見送る
+PASS 6 空の末尾見出しでも非末尾・参照IDの三重複・特殊属性・非空子要素では差分なし
+PASS 7 EXTENDED BODYをまたぐ差分は生成しない。本文分析は結合
+PASS 8 CRLFの入力を保持し差分ハッシュを検証、標準ダウンロードの重複名も受理
+PASS 9 UTF8 BOMを受理しファイルハッシュにはBOMを含める
+PASS 10 不正UTF-8、NUL、サイズ不正を拒否
+PASS 11 別ブログ・未一致タイトル・重複BASENAME・日付未定・不正区切りを拒否
+PASS 12 解析不明HTMLは未確認として残し、差分には入れない
+PASS 13 埋め込み・別記事アンカー・外部リンクを区別、URLの実取得をしない
+PASS 14 同一記事の元ファイルが最新本文であるとは主張しない。全差分未承認、差分だけ保存
+PASS 15 管理者再認証→ファイルローカル処理→表示・差分JSON保存（RPCへファイル送信なし）
+PASS 16 権限取消・台帳変更・サイズ上限でファイル読込前に停止
+16 RC59 MT audit and exact diff tests passed (GAS/browser IO mocked).
+
+rc60_site_quality_patch_review.js.log
+PASS 1 一致時のみ元本文に限定差分を再現しハッシュを検証
+PASS 2 一文字・空白・改行・別記事・修正済本文は不一致、出力なし
+PASS 3 台帳指紋・サイト・重複・対象外・別URLは拒否
+PASS 4 差分位置・重複・修正後ハッシュ・形式改変を拒否
+PASS 5 空入力、上限、NUL、不正サロゲート、出所不明の差分を拒否
+PASS 6 UI: 初期未判断、照合前承認不可、不一致時は出力されない
+PASS 7 UI: 一致だけでは本文非表示、明示承認と再認証後だけ出力、JSONは本文なし
+PASS 8 UI: 入力変更で承認・出力・コピーを無効化、切替で本文を消去
+PASS 9 UI: 保留・除外独立、対象切替後は再照合必須、保存は確認状態だけ
+PASS 10 UI: 承認時の権限取消で表示停止、再読込まで操作不可
+PASS 11 UI: 保存時の台帳変更でJSONを出さず本文消去
+PASS 12 UI: 再読込で判断・本文を破棄
+12 RC60 local patch review tests passed (GAS/browser IO mocked).
+
+rc61_site_quality_editor_recheck.js.log
+PASS 1 MTと不一致でも目次マーカー形式の現在本文から空H1だけを再生成
+PASS 2 改行差と静的目次の両方を現在の本文から新たに処理する
+PASS 3 末尾の空重複ID見出しは同じIDについてのみ変更
+PASS 4 空見出しが既にない場合は修正不要の候補・本文出力なし
+PASS 5 本文内容が違う記事・内容が更新された記事は承認候補にならない
+PASS 6 意図不明な属性・中身がある見出し・曖昧な目次は出力しない
+PASS 7 全文ページ・不正HTML・元データから別ルールに逸脱した問題は拒否
+PASS 8 元差分の対応ハッシュ欠損、台帳不一致、対象外、重複は拒否
+PASS 9 UI: 区別された明示再点検→新差分表示→再認証・承認のみHTML出力
+PASS 10 UI: 不一致後の現在本文再点検で対応なし・条件なしなら承認不可
+PASS 11 UI: 新差分確認後の入力変更でプレビュー・承認・出力を無効化
+PASS 12 UI: 再点検権限取消、再承認時台帳変更の双方で停止
+12 RC61 recheck tests passed (GAS/browser IO mocked).
+
+rc62_site_quality_link_review.js.log
+PASS 1 通常リンク年違いのみ対象、元記事の文言と出現回数・本文対応ハッシュを持つ
+PASS 2 サーバー: 旧404・候補200/自己canonical/本文の証拠だけで承認候補
+PASS 3 サーバー: 旧200、301、403は置換候補にせず2回目取得もしない
+PASS 4 サーバー: 404/410以外や候補非200・canonical不一致・本文不明を拒否
+PASS 5 サーバー: 429/503/通信異常で停止、それ以上取得しない
+PASS 6 サーバー: 別サイト・クエリ・埋め込み・任意ID・台帳変更・旧登録済は取得前に拒否
+PASS 7 現在本文に対し承認した2グループ3箇所を同時にhrefだけ更新
+PASS 8 記事違い、本文追記、公開ページHTMLは内容不一致で修正不可
+PASS 9 リンク箇所数違い、属性・画像などのリンクはグループごと保留、承認外は不変
+PASS 10 承認結果期限切れ、台帳不一致、他候補、偽HTTP、自己参照を拒否
+PASS 11 UI: 一括確認、候補の個別承認、1回の本文貼付で3箇所修正案、記録保存
+PASS 12 UI: 取得中止・通信異常は次の組へ進まない、台帳変化で承認不可
+12 RC62 grouped link review tests passed (GAS/network/browser IO mocked).
+
+rc63_site_quality_link_ai.js.log
+PASS 1 元MTのリンク文言、前後文、見出しを各出現箇所に保持
+PASS 2 HTTP取得済み候補本文のみ抽出、追加取得・スクリプト出力なし
+PASS 3 抽出量制限、抽出範囲を表示
+PASS 4 一括依頼IDは内容に紐づき、対象全箇所、候補引用ID付き
+PASS 5 期限切れ、HTTP失敗、抜粋無しの案件は評価に入れない
+PASS 6 全箇所一致を推奨、一箇所不一致は非推奨、不明は要確認、承認なし
+PASS 7 別依頼ID、URL変更、案件欠落、重複、架空引用の取込を拒否
+PASS 8 UI: 一括依頼作成、回答取込、根拠表示のみ、承認・更新なし
+8 RC63 semantic support tests passed (GAS/network/browser IO mocked).
+
+rc64_site_quality_bulk.js.log
+PASS 1 旧URLを表示文字列に含むグループは別途検知・AI評価と分離
+PASS 2 一括承認条件：全MATCH・確認済・現在台帳・期限内・未判断・表示URL安全
+PASS 3 UI: 評価取込後に初期未選択、全選択と解除は承認なし、明示確認後のみ一括承認
+PASS 4 UI: 要確認・非推奨・表示URL注意は一括承認不可、表示URL注意は個別承認も不可
+PASS 5 UI: 単独チェックを選択し残りは未承認、台帳変更は全件不成立
+PASS 6 UI: 修正作業一覧は記事単位、修正案準備・コピー済を区分、本文変更で準備状態解除
+PASS 7 UI: AI回答編集で一括承認を解除し、改めて承認を要求
+PASS 8 UI: 承認済み作業一覧の判断記録は未反映で本文を含まず、承認方式と注意を保持
+PASS 9 UI: 要確認・表示URL注意フィルターでは選択済みの一括承認を無効化
+9 RC64 bulk approval and work-queue tests passed (GAS/network/browser IO mocked).
+
+rc65_site_quality_atompub.js.log
+PASS 1 API XML: exact site and registered article, source HTML only; HTTP alternate metadata accepted for exact host
+PASS 2 API XML: draft, preview, future, Markdown, formatted fallback, paid marker and wrong entry ID blocked
+PASS 3 API XML: wrong site, deceptive HTTP host, foreign next URL, duplicate IDs and DTD blocked
+PASS 4 Server: credentials only in HTTPS fixed endpoint GET; no redirect, no private data, no key in result
+PASS 5 UI: page continuation, safe source patch preview, no key/body in judgment record
+PASS 6 UI: wrong article URL, unsupported source and changed source are not auto-prepared
+PASS 7 UI: cancel, HTTP failure, and RPC security failure avoid further requests
+7 RC65 AtomPub tests passed (GAS XmlService, network and browser mocked).
+
+rc66_site_quality_atompub_response.js.log
+PASS 1 real XML fixture, prefixed Atom/app namespaces, 10-entry response; only exact target HTML returned
+PASS 2 legacy HTTP next/edit metadata exact path only, network remains HTTPS GET
+PASS 3 failure stages and fixed numeric diagnostics do not leak raw XML, exceptions, URLs, keys or unrelated articles
+PASS 4 50 entries accepted within hard cap; unsupported source and duplicate site remain guarded
+PASS 5 UI accepts 10-entry page and proceeds; safe stage code + page number visible on stop
+PASS 6 UI rejects over-cap response and does not continue or provide copy
+6 RC66 response-compatibility and safe-diagnostic tests passed (local XML parser; GAS, network and browser mocked).
+
+rc67_site_quality_atompub_preflight.js.log
+PASS 1 Member GET exact registered public source XML, ETag classification, fixed HTTPS and no credential in response
+PASS 2 Member rejects wrong target, nonpublic / nonHTML, unsafe XML, malformed URL and unauthorized before network
+PASS 3 UI preflight exact source and timestamp; saves backup XML, original, verified patch and hashes only after inventory recheck
+PASS 4 UI mismatch in exact source or edited time invalidates prepared draft and blocks backup
+PASS 5 UI partial proposals not eligible; cancel and 401 do not save or continue
+PASS 6 UI two-article preflight sequentially prepares one backup with two records; no write RPC
+6 RC67 individual-read/preflight/backup tests passed (local XML parser; GAS, HTTP, UI mocked).
+
+real-link-review.log
+PASS original export count: 11 eligible dated groups, 8 embed groups excluded; total 23 group candidates. No real HTTP checks.
+PASS actual MT source / candidate MT wrapped as MOCK static response: 11 groups, 23 occurrences, 41237 prompt characters, 0 skipped.
+PASS user MT unchanged: true
+PASS actual RC63 request/answer + real MT, simulated fresh HTTP and inventory: 8 recommended, 2 review, 1 nonrecommended; 1 display-URL exclusion; 7 bulk selectable groups, 9 articles, 12 link occurrences.
+PASS 9 articles/12 exact href replacement previews with mock approvals; no actual update.
+HELD 2025/12/22/043000 NO_SAFE_PATCH
+PASS simulated approval with export BODY: 14 source articles, 13 would generate limited replacement preview, 1 held, 21 exact href changes, 1 skipped group-article combinations. No blog/ledger writes.
+PASS source file unchanged; HTTP evidence fabricated only in test harness, actual external responses unverified.

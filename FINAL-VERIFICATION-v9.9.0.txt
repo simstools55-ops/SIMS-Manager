@@ -1,0 +1,60 @@
+SIMS Manager v9.9.0 — 品質確認記録（2027-01-02 JST）
+正式配布用ソース。開発基準 RC78。正式配布マスターの同期・運営者承認は未実施。
+
+実環境で確認できた事項（管理者の画面報告）:
+- RC77: 2記事の内部リンク3箇所を手動修正済み、更新後照合、品質修正履歴2件の永続登録、1～4週対象外・通常作業区分/観察予定変更なしの表示。
+- RC78: 3ルートの切替初期表示、バックアップ読込/検証→工程2、完了した情報の折りたたみ、登録済み履歴2件の照会→工程3、未完了0件。再登録・ブログ再更新なし。
+- 旧RC72: 不一致If-Matchを無視する書込応答観測。自動更新禁止、旧書込RPC停止を継続。
+
+v9.9.0 の追加確認（ローカル、模擬HTTP/Sheets/RPC/UI、実環境ではない）:
+- 既存履歴の行内容を保持し、新規品質修正履歴だけ登録、既存の改善日降順ソート実行。ソート失敗後の再登録は既存IDを返し二重登録なし。
+- 一般利用者・許可リストなし・Starterでは全監査RPC拒否、Full/S3管理者のみ。既存のドクター・S3メニュー、旧下書き書込拒否、原稿APIのGET限定、通常測定除外を確認。
+- RC67/RC78バックアップ互換（模擬JSON）、版整合・構文・JSON/UTF8検査。旧版のサーバー業務処理とマニフェストは変更なし。
+- 44プログラム: 終了コード0。以下の一覧。
+
+未確認：新版実環境への導入、実Google Sheetsの並べ替え、新規配布マスター同期/コピー設定、一般利用者全エディションでの一連操作、実時間の週次測定。実運用で大規模監査・全記事修正を実施したものではない。環境でブラウザ試験ができないためRC78の画面については管理者の実機報告で補完。正式版は配布用ソースであり、配布マスター同期と運営者の確認前に一般公開しない。
+
+0 daily-weekly-bridge-v9.2.108.test.js
+0 monitoring_integrity_v972.test.js
+0 multiwriter-monitoring-completion-v9.2.106.test.js
+0 revenue_rc36.js
+0 strategy-registration-regression.js
+0 strategy-work-regression.js
+0 rc40_batch_test.js
+0 rc42_special_diagnosis.js
+0 rc43_special_monitor.js
+0 rc44_normal_cancel_restore.js
+0 rc45_completed_reservation.js
+0 rc46_legacy_case_layout.js
+0 rc47_merge_reference_protection.js
+0 rc48_review_queue.js
+0 rc49_legacy_history.js
+0 rc50_doctor_copy_destination.js
+0 rc51_writer_publication_checkbox.js
+0 rc52_home_charts.js
+0 rc53_writer_registration_receipt.js
+0 rc54_legacy_observation_reservation.js
+0 rc55_site_quality_audit.js
+0 rc56_site_quality_audit.js
+0 rc57_site_quality_admin_access.js
+0 rc58_site_quality_work_plan.js
+0 rc59_site_quality_mt.js
+0 rc60_site_quality_patch_review.js
+0 rc61_site_quality_editor_recheck.js
+0 rc62_site_quality_link_review.js
+0 rc63_site_quality_link_ai.js
+0 rc64_site_quality_bulk.js
+0 rc65_site_quality_atompub.js
+0 rc66_site_quality_atompub_response.js
+0 rc67_site_quality_atompub_preflight.js
+0 rc68_site_quality_atompub_progress.js
+0 rc69_site_quality_backup_readback.js
+0 rc70_site_quality_readback_diagnosis.js
+0 rc71_site_quality_img_closing.js
+0 rc72_hatena_draft_probe.js
+0 rc73_hatena_draft_diagnostic.js
+0 rc74_hatena_manual_queue.js
+0 rc75_hatena_readback_markup.js
+0 rc76_hatena_observed_readback.js
+0 rc77_quality_repair_history.js
+0 rc78_quality_guide.js
